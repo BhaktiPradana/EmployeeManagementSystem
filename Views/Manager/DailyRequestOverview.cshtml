@@ -1,0 +1,175 @@
+﻿@model Dictionary<string, List<UnprintedRequestViewModel>>
+@{
+    ViewData["Title"] = "Daily Request Overview";
+    var displayDate = ViewData["CurrentDate"] ?? DateTime.Today.ToString("dd MMMM yyyy");
+}
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-0 text-gray-800">
+                <i class="fas fa-calendar-day me-2 text-primary"></i>Daily Request Overview
+            </h1>
+            <p class="text-muted small mb-0">
+                Real-time tracking of Overtime and Shift Change requests for: <strong>@displayDate</strong>
+            </p>
+        </div>
+        <div class="d-flex gap-2">
+            <input type="text" id="tableSearch" class="form-control form-control-sm" placeholder="Search employee or badge...">
+            <button class="btn btn-sm btn-outline-primary" onclick="window.location.reload();">
+                <i class="fas fa-sync-alt"></i> Refresh
+            </button>
+        </div>
+    </div>
+
+    @if (Model == null || !Model.Any())
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body text-center p-5">
+                <i class="fas fa-clipboard-list fa-3x text-light mb-3"></i>
+                <h5 class="text-muted">No activity found for today.</h5>
+                <p class="small text-secondary">New requests will appear here automatically.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        @foreach (var dept in Model.OrderBy(d => d.Key))
+        {
+            <div class="card shadow-sm mb-4 border-0 department-section">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
+                    <h6 class="m-0 font-weight-bold">
+                        <i class="fas fa-users me-2"></i>Department: @dept.Key
+                    </h6>
+                    <span class="badge bg-primary rounded-pill">@dept.Value.Count Request(s)</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 data-table">
+                            <thead class="bg-light">
+                                <tr>
+                                    <th class="ps-3" style="width: 130px;">Badge No</th>
+                                    <th>Employee Name</th>
+                                    <th style="width: 140px;">Request Type</th>
+                                    <th>Schedule Details (@displayDate)</th>
+                                    <th style="width: 250px;">Reason / Remarks</th>
+                                    <th class="pe-3" style="width: 180px;">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in dept.Value)
+                                {
+                                    <tr class="request-row">
+                                        <td class="ps-3">
+                                            <span class="fw-bold text-dark">@item.Employee.EmployeeID</span>
+                                        </td>
+                                        <td>
+                                            <div class="fw-bold">@item.Employee.FullName</div>
+                                            <div class="text-muted x-small">@item.Employee.Position</div>
+                                        </td>
+                                        <td>
+                                            @if (item.RequestType.Equals("Overtime", StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                <div class="d-flex align-items-center text-primary fw-bold">
+                                                    <i class="fas fa-clock me-2"></i>OVERTIME
+                                                </div>
+                                            }
+                                            else if (item.RequestType.Equals("Shift Change", StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                <div class="d-flex align-items-center text-success fw-bold">
+                                                    <i class="fas fa-exchange-alt me-2"></i>SHIFT CHANGE
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-info">@item.RequestType</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <div class="p-2 rounded bg-light border-start border-3 @(item.RequestType == "Overtime" ? "border-primary" : "border-success")">
+                                                <div class="small fw-bold text-dark">@item.DisplayTime</div>
+                                                <div class="text-muted" style="font-size: 0.7rem;">
+                                                    <i class="far fa-clock me-1"></i>Logged: @item.RequestDateTime.ToString("dd/MM HH:mm")
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="small text-dark fw-bold mb-1" style="font-size: 0.7rem;">Remarks:</div>
+                                            <div class="small text-secondary" style="word-break: break-word; white-space: pre-line; line-height: 1.2;">
+                                                @(string.IsNullOrEmpty(item.Reason) ? "No reason provided" : item.Reason)
+                                            </div>
+                                        </td>
+                                        <td class="pe-3">
+                                            @{
+                                                var statusClass = item.Status.ToLower() switch
+                                                {
+                                                    "pending" => "bg-warning text-dark",
+                                                    "approved" => "bg-success text-white",
+                                                    "rejected" => "bg-danger text-white",
+                                                    _ => "bg-secondary text-white"
+                                                };
+
+                                                var statusIcon = item.Status.ToLower() switch
+                                                {
+                                                    "pending" => "fa-hourglass-half",
+                                                    "approved" => "fa-check-circle",
+                                                    "rejected" => "fa-times-circle",
+                                                    _ => "fa-info-circle"
+                                                };
+                                            }
+                                            <div class="badge @statusClass d-block py-2 shadow-sm">
+                                                <i class="fas @statusIcon me-1"></i> @item.Status.ToUpper()
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+<style>
+    .x-small {
+        font-size: 0.75rem;
+    }
+
+    .data-table thead th {
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        font-weight: 700;
+        border-top: none;
+    }
+
+    .department-section {
+        transition: transform 0.2s;
+    }
+
+        .department-section:hover {
+            transform: translateY(-2px);
+        }
+
+    .request-row:hover {
+        background-color: #f8f9fc !important;
+    }
+</style>
+
+<script>
+    document.getElementById('tableSearch').addEventListener('keyup', function() {
+        let searchValue = this.value.toLowerCase();
+        let rows = document.querySelectorAll('.request-row');
+
+        rows.forEach(row => {
+            let text = row.textContent.toLowerCase();
+            row.style.display = text.includes(searchValue) ? '' : 'none';
+        });
+        document.querySelectorAll('.department-section'). anticorps(section => {
+            let visibleRows = section.querySelectorAll('.request-row[style=""]');
+            section.style.display = visibleRows.length > 0 || searchValue === "" ? '' : 'none';
+        });
+    });
+</script>

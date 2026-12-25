@@ -1,0 +1,353 @@
+@model MyRequestsViewModel
+@{
+    ViewData["Title"] = "My Request History";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="mb-0 d-flex align-items-center">
+        <i class="fas fa-history me-3 text-primary"></i>
+        My Request History
+    </h1>
+    <a asp-controller="Supervisor" asp-action="Dashboard" class="btn btn-secondary">
+        <i class="fas fa-arrow-left me-2"></i>Back to Dashboard
+    </a>
+</div>
+
+<ul class="nav nav-tabs nav-fill mb-3" id="requestTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="overtime-tab" data-bs-toggle="tab" data-bs-target="#overtime" type="button" role="tab" aria-controls="overtime" aria-selected="true">
+            <i class="fas fa-clock me-2"></i>Overtime Requests
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="shift-change-tab" data-bs-toggle="tab" data-bs-target="#shift-change" type="button" role="tab" aria-controls="shift-change" aria-selected="false">
+            <i class="fas fa-exchange-alt me-2"></i>Shift Change Requests
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="annual-leave-tab" data-bs-toggle="tab" data-bs-target="#annual-leave" type="button" role="tab" aria-controls="annual-leave" aria-selected="false">
+            <i class="fas fa-plane-departure me-2"></i>Annual Leave Requests
+        </button>
+    </li>
+</ul>
+<div class="tab-content" id="requestTabsContent">
+    <div class="tab-pane fade show active" id="overtime" role="tabpanel" aria-labelledby="overtime-tab">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <form method="get" class="row g-2 mb-3 align-items-center bg-light p-2 rounded">
+                    <div class="col-md-3">
+                        <select name="statusFilter" class="form-select form-select-sm">
+                            <option value="">Filter by Status: All</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Approved">Approved</option>
+                            <option value="Rejected">Rejected</option>
+                            <option value="Cancelled">Cancelled</option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-sm btn-primary">
+                            <i class="fas fa-filter me-1"></i> Apply
+                        </button>
+                    </div>
+                </form>
+                @if (!Model.OvertimeRequests.Any())
+                {
+                    <div class="text-center p-5">
+                        <p class="text-muted">No overtime requests found.</p>
+                    </div>
+                }
+                else
+                {
+                    var groupedOvertimes = Model.OvertimeRequests
+                    .OrderByDescending(r => r.RequestDate)
+                    .GroupBy(r => new { r.RequestDate.Year, r.RequestDate.Month });
+
+                    foreach (var monthGroup in groupedOvertimes)
+                    {
+                        var monthName = new DateTime(monthGroup.Key.Year, monthGroup.Key.Month, 1).ToString("MMMM yyyy");
+                        <h4 class="mb-3 mt-4">@monthName</h4>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Request Date</th>
+                                        <th>Overtime Date(s)</th>
+                                        <th>Time</th>
+                                        <th>Reason</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var request in monthGroup)
+                                    {
+                                        <tr>
+                                            <td>@request.RequestDate.ToString("dd MMM yyyy")</td>
+                                            <td>@request.EffectiveDate.ToString("dd MMM yyyy")</td>
+                                            <td>@request.Details</td>
+                                            <td class="text-truncate" style="max-width: 200px;" title="@request.Reason">@request.Reason</td>
+                                            <td>
+                                                <partial name="_StatusBadge" model="request.Status" />
+
+                                                @if (request.Status == RequestStatus.Pending && !string.IsNullOrEmpty(request.PendingWith))
+                                                {
+                                                    <div class="small text-muted mt-1" title="Pending approval from @request.PendingWith">
+                                                        <i class="fas fa-user-clock me-1"></i>
+                                                        @request.PendingWith
+                                                    </div>
+                                                }
+                                            </td>
+                                            <td>
+                                                <div class="d-flex gap-2">
+                                                    @if (request.CanBeEdited)
+                                                    {
+                                                        <a asp-action="EditOvertimeRequest" asp-route-id="@request.RequestID" class="btn btn-sm btn-outline-primary" title="Edit Request">
+                                                            <i class="fas fa-pencil-alt"></i> Edit
+                                                        </a>
+                                                    }
+                                                    @if (request.CanBeCancelled)
+                                                    {
+                                                        <form asp-action="CancelRequest" method="post" class="d-inline" onsubmit="return confirm('Are you sure you want to cancel this request?');">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="requestId" value="@request.RequestID" />
+                                                            <input type="hidden" name="requestType" value="Overtime" />
+                                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Cancel Request">
+                                                                <i class="fas fa-times-circle"></i> Batal
+                                                            </button>
+                                                        </form>
+                                                    }
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+    <div class="tab-pane fade" id="shift-change" role="tabpanel" aria-labelledby="shift-change-tab">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                @if (!Model.ShiftChangeRequests.Any())
+                {
+                    <div class="text-center p-5">
+                        <p class="text-muted">No shift change requests found.</p>
+                    </div>
+                }
+                else
+                {
+                    // --- PERUBAHAN DIMULAI DI SINI ---
+                    var groupedShiftChanges = Model.ShiftChangeRequests
+                    .OrderByDescending(r => r.RequestDate)
+                    .GroupBy(r => new { r.RequestDate.Year, r.RequestDate.Month });
+
+                    foreach (var monthGroup in groupedShiftChanges)
+                    {
+                        var monthName = new DateTime(monthGroup.Key.Year, monthGroup.Key.Month, 1).ToString("MMMM yyyy");
+                        <h4 class="mb-3 mt-4">@monthName</h4>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Request Date</th>
+                                        <th>Effective Date</th>
+                                        <th>Change Detail</th>
+                                        <th>Reason</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var request in monthGroup)
+                                    {
+                                        <tr>
+                                            <td>@request.RequestDate.ToString("dd MMM yyyy")</td>
+                                            <td>@request.EffectiveDate.ToString("dd MMM yyyy")</td>
+                                            <td>@request.Details</td>
+                                            <td class="text-truncate" style="max-width: 200px;" title="@request.Reason">@request.Reason</td>
+                                            <td>
+                                                <partial name="_StatusBadge" model="request.Status" />
+                                                @if (request.Status == RequestStatus.Pending)
+                                                {
+                                                    <div class="small text-muted mt-1" title="Pending approval from @request.PendingWith">
+                                                        <i class="fas fa-user-clock me-1"></i>
+                                                        @request.PendingWith
+                                                    </div>
+                                                }
+                                            </td>
+                                            <td>
+                                                <div class="d-flex gap-2">
+                                                    @if (request.CanBeEdited)
+                                                    {
+                                                        <a asp-action="EditShiftChangeRequest" asp-route-id="@request.RequestID" class="btn btn-sm btn-outline-primary" title="Edit/Revise Request">
+                                                            <i class="fas fa-pencil-alt"></i> Edit
+                                                        </a>
+                                                    }
+                                                    @if (request.CanBeCancelled)
+                                                    {
+                                                        <form asp-action="CancelRequest" method="post" class="d-inline" onsubmit="return confirm('Are you sure you want to cancel this request?');">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="requestId" value="@request.RequestID" />
+                                                            <input type="hidden" name="requestType" value="ShiftChange" />
+                                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Cancel Request">
+                                                                <i class="fas fa-times-circle"></i> Batal
+                                                            </button>
+                                                        </form>
+                                                    }
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    // --- PERUBAHAN BERAKHIR DI SINI ---
+                }
+            </div>
+        </div>
+    </div>
+    <div class="tab-pane fade" id="annual-leave" role="tabpanel" aria-labelledby="annual-leave-tab">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                @if (!Model.AnnualLeaveRequests.Any())
+                {
+                    <div class="text-center p-5">
+                        <p class="text-muted">No annual leave requests found.</p>
+                    </div>
+                }
+                else
+                {
+                    // --- PERUBAHAN DIMULAI DI SINI ---
+                    var groupedAnnualLeaves = Model.AnnualLeaveRequests
+                    .OrderByDescending(r => r.RequestDate)
+                    .GroupBy(r => new { r.RequestDate.Year, r.RequestDate.Month });
+
+                    foreach (var monthGroup in groupedAnnualLeaves)
+                    {
+                        var monthName = new DateTime(monthGroup.Key.Year, monthGroup.Key.Month, 1).ToString("MMMM yyyy");
+                        <h4 class="mb-3 mt-4">@monthName</h4>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Request Date</th>
+                                        <th>Leave Dates</th>
+                                        <th class="text-center">Total Days</th>
+                                        <th>Reason / Type</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var request in monthGroup)
+                                    {
+                                        <tr>
+                                            <td>@request.RequestDate.ToString("dd MMM yyyy")</td>
+                                            <td>@request.Details</td>
+                                            <td class="text-center">@request.TotalDays</td>
+                                            <td class="text-truncate" style="max-width: 250px;" title="@request.Reason">@request.Reason</td>
+                                            <td>
+                                                <partial name="_StatusBadge" model="request.Status" />
+                                                @if (request.Status == RequestStatus.Pending && !string.IsNullOrEmpty(request.PendingWith))
+                                                {
+                                                    <div class="small text-muted mt-1" title="Pending approval from @request.PendingWith">
+                                                        <i class="fas fa-user-clock me-1"></i>
+                                                        @request.PendingWith
+                                                    </div>
+                                                }
+                                            </td>
+                                            <td>
+                                                <div class="d-flex gap-2">
+                                                    @if (request.CanBeEdited)
+                                                    {
+                                                        <a asp-action="EditAnnualLeaveRequest" asp-route-id="@request.RequestID" class="btn btn-sm btn-outline-primary" title="Edit Request">
+                                                            <i class="fas fa-pencil-alt"></i> Edit
+                                                        </a>
+                                                    }
+                                                    @if (request.CanBeCancelled)
+                                                    {
+                                                        <form asp-action="CancelRequest" method="post" class="d-inline" onsubmit="return confirm('Are you sure you want to cancel this request?');">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="requestId" value="@request.RequestID" />
+                                                            <input type="hidden" name="requestType" value="AnnualLeave" />
+                                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Cancel Request">
+                                                                <i class="fas fa-times-circle"></i> Batal
+                                                            </button>
+                                                        </form>
+                                                    }
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    // --- PERUBAHAN BERAKHIR DI SINI ---
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            var triggerTabList = [].slice.call(document.querySelectorAll('#requestTabs button'));
+            triggerTabList.forEach(function (triggerEl) {
+                var tabTrigger = new bootstrap.Tab(triggerEl);
+
+                triggerEl.addEventListener('click', function (event) {
+                    event.preventDefault();
+                    localStorage.setItem('activeRequestTab', triggerEl.getAttribute('data-bs-target'));
+                    tabTrigger.show();
+                });
+            });
+
+            var activeTab = localStorage.getItem('activeRequestTab');
+            if(activeTab){
+                var someTabTriggerEl = document.querySelector('button[data-bs-target="' + activeTab + '"]');
+                if (someTabTriggerEl) {
+                    var tab = new bootstrap.Tab(someTabTriggerEl);
+                    tab.show();
+                }
+            }
+            @if (TempData["SweetAlert"] as string == "Success")
+            {
+                    @: Swal.fire({
+                    @:     title: '@Html.Raw(TempData["SweetTitle"])',
+                    @:     html: '@Html.Raw(TempData["SweetMessage"])',
+                    @:     icon: 'success',
+                    @:     confirmButtonText: 'Luar Biasa!',
+                    @:     customClass: {
+                    @:         confirmButton: 'btn btn-primary px-4'
+                    @:     },
+                    @:     buttonsStyling: false
+                    @: });
+                    @: confetti({
+                    @:     particleCount: 150,
+                    @:     spread: 80,
+                    @:     origin: { y: 0.6 },
+                    @:     zIndex: 1057
+                    @: });
+
+                    @if (TempData["SweetTitle"]?.ToString()?.Contains("Cuti") ?? false)
+                    {
+                            @: const leaveTab = document.querySelector('#annual-leave-tab');
+                            @: if(leaveTab) {
+                            @:     const tab = new bootstrap.Tab(leaveTab);
+                            @:     tab.show();
+                            @:     localStorage.setItem('activeRequestTab', '#annual-leave');
+                            @: }
+                    }
+            }
+        });
+</script>
+}

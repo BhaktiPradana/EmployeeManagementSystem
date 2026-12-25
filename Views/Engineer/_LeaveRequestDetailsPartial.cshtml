@@ -1,0 +1,37 @@
+﻿@model EmployeeManagementApp.Models.AnnualLeaveRequest
+
+<div>
+    <h4>Leave Request Details</h4>
+    <hr />
+    <dl class="row">
+        <dt class="col-sm-4">Requestor</dt>
+        <dd class="col-sm-8">@Model.Employee?.FullName (@Model.Employee?.EmployeeID)</dd>
+
+        <dt class="col-sm-4">Department</dt>
+        <dd class="col-sm-8">@Model.Employee?.Department</dd>
+
+        <dt class="col-sm-4">Request Date</dt>
+        <dd class="col-sm-8">@Model.RequestDate.ToString("dd MMMM yyyy")</dd>
+
+        <dt class="col-sm-4">Leave Period</dt>
+        <dd class="col-sm-8">@Model.StartDate.ToString("dd MMM yyyy") to @Model.EndDate.ToString("dd MMM yyyy")</dd>
+
+        <dt class="col-sm-4">Total Days</dt>
+        <dd class="col-sm-8">@ViewData["CorrectTotalDays"]</dd>
+
+        <dt class="col-sm-4">Leave Session</dt>
+        <dd class="col-sm-8">@Model.LeaveSession</dd>
+
+        <dt class="col-sm-4">Reason</dt>
+        <dd class="col-sm-8">@Model.LeaveType</dd>
+
+        @if (!string.IsNullOrEmpty(Model.OtherReason))
+        {
+            <dt class="col-sm-4">Other Reason</dt>
+            <dd class="col-sm-8">@Model.OtherReason</dd>
+        }
+
+        <dt class="col-sm-4">Status</dt>
+        <dd class="col-sm-8"><span class="badge bg-warning text-dark">@Model.Status</span></dd>
+    </dl>
+</div>

@@ -1,0 +1,210 @@
+@model EmployeeManagementApp.Models.OvertimeRequestViewModel
+@{
+    ViewData["Title"] = "Submit Overtime for Team Member";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-10 col-xl-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0 d-flex align-items-center">
+                    <i class="fas fa-user-clock me-3"></i>
+                    Submit Overtime for Team Member
+                </h4>
+            </div>
+            <div class="card-body p-4">
+                <div class="alert alert-light border">
+                    <strong>Request For:</strong> @Model.EmployeeInfo
+                </div>
+
+                <form asp-action="RequestOvertimeForEmployee" id="overtimeForm" method="post" novalidate>
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <input type="hidden" asp-for="EmployeeID" />
+
+                    <h5 class="mt-4">Request Details</h5>
+                    <hr>
+
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label asp-for="StartDate" class="form-label fw-bold">Start Date</label>
+                            <input asp-for="StartDate" type="date" class="form-control" id="startDate" />
+                            <span asp-validation-for="StartDate" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label asp-for="EndDate" class="form-label fw-bold">End Date</label>
+                            <input asp-for="EndDate" type="date" class="form-control" id="endDate" />
+                            <span asp-validation-for="EndDate" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label asp-for="Shift" class="form-label fw-bold"></label>
+                            <select asp-for="Shift" class="form-select" asp-items="ViewBag.Shifts">
+                                <option value="" disabled selected>-- Select Shift --</option>
+                            </select>
+                            <span asp-validation-for="Shift" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="row align-items-end">
+                        <div class="col-md-4 mb-3">
+                            <label asp-for="StartTime" class="form-label fw-bold"></label>
+                            <input asp-for="StartTime" id="startTime" type="time" class="form-control" />
+                            <span asp-validation-for="StartTime" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label asp-for="EndTime" class="form-label fw-bold"></label>
+                            <input asp-for="EndTime" id="endTime" type="time" class="form-control" />
+                            <span asp-validation-for="EndTime" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label fw-bold">Calculated Duration</label>
+                            <input type="text" id="duration" class="form-control" readonly style="background-color: #e9ecef;" placeholder="Auto-calculated" />
+                        </div>
+                    </div>
+
+                    <h5 class="mt-4">Project Information <small class="text-muted">(Optional)</small></h5>
+                    <hr>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3"><input asp-for="ProjectNumber" class="form-control" placeholder="Project Number" /></div>
+                        <div class="col-md-6 mb-3"><input asp-for="ProjectName" class="form-control" placeholder="Project Name" /></div>
+                        <div class="col-md-4 mb-3"><input asp-for="LotSize" class="form-control" placeholder="Lot Size" /></div>
+                        <div class="col-md-4 mb-3"><input asp-for="SONumber" class="form-control" placeholder="S.O. Number" /></div>
+                        <div class="col-md-4 mb-3"><input asp-for="TargetUPH" class="form-control" placeholder="Target UPH" /></div>
+                    </div>
+
+                    <h5 class="mt-4">Justification</h5>
+                    <hr>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="OTClassification" class="form-label fw-bold"></label>
+                            <select asp-for="OTClassification" class="form-select" asp-items="ViewBag.OTClassifications">
+                                <option value="" disabled selected>-- Select Classification --</option>
+                            </select>
+                            <span asp-validation-for="OTClassification" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-12 mb-3">
+                            <label asp-for="Reason" class="form-label fw-bold"></label>
+                            <textarea asp-for="Reason" class="form-control" rows="4" placeholder="Please provide a clear and detailed reason for this overtime request..."></textarea>
+                            <span asp-validation-for="Reason" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        <a asp-controller="Supervisor" asp-action="Dashboard" class="btn btn-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-paper-plane me-2"></i>Submit Request
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+
+            const startDateInput = document.getElementById('startDate');
+            const endDateInput = document.getElementById('endDate');
+            const startTimeInput = document.getElementById('startTime');
+            const endTimeInput = document.getElementById('endTime');
+            const durationInput = document.getElementById('duration');
+
+            function syncEndDate() {
+                if (startDateInput.value && !endDateInput.value) {
+                    endDateInput.value = startDateInput.value;
+                }
+            }
+
+            function calculateDuration() {
+                const startDateValue = startDateInput.value;
+                const endDateValue = endDateInput.value;
+                const startTimeValue = startTimeInput.value;
+                const endTimeValue = endTimeInput.value;
+
+                if (startDateValue && endDateValue && startTimeValue && endTimeValue) {
+                    const startDateTime = new Date(`${startDateValue}T${startTimeValue}`);
+                    const endDateTime = new Date(`${endDateValue}T${endTimeValue}`);
+
+                    if (endDateTime <= startDateTime) {
+                        durationInput.value = 'Invalid range';
+                        endTimeInput.classList.add('is-invalid');
+                        return;
+                    }
+
+                    endTimeInput.classList.remove('is-invalid');
+
+                    let diff = endDateTime.getTime() - startDateTime.getTime();
+                    let hours = Math.floor(diff / (1000 * 60 * 60));
+                    diff -= hours * (1000 * 60 * 60);
+                    let minutes = Math.floor(diff / (1000 * 60));
+
+                    durationInput.value = `${hours} hour(s), ${minutes} minute(s)`;
+                } else {
+                    durationInput.value = '';
+                }
+            }
+
+            startDateInput.addEventListener('change', () => {
+                syncEndDate();
+                calculateDuration();
+                validateDateSelection();
+            });
+            endDateInput.addEventListener('change', calculateDuration);
+            startTimeInput.addEventListener('change', calculateDuration);
+            endTimeInput.addEventListener('change', calculateDuration);
+
+            calculateDuration();
+            const validationMessageSpan = document.querySelector('span[data-valmsg-for="StartDate"]');
+            function getCutoffDate(requestDate) {
+            const day = requestDate.getDate();
+
+            if (day === 30 || day === 31) {
+                return new Date(requestDate.getFullYear(), requestDate.getMonth() + 1, 1);
+            }
+
+            const cutoffDate = new Date(requestDate.getTime());
+
+            cutoffDate.setDate(cutoffDate.getDate() + 3);
+            return cutoffDate;
+            }
+
+        function validateDateSelection() {
+                 const dateInputToValidate = startDateInput;
+                 if (!dateInputToValidate.value) {
+                if (validationMessageSpan) validationMessageSpan.textContent = '';
+                overtimeDateInput.classList.remove('is-invalid');
+                return;
+            }
+
+            const parts = overtimeDateInput.value.split('-');
+            const selectedDate = new Date(parts[0], parseInt(parts[1]) - 1, parts[2]);
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const cutoffDate = getCutoffDate(selectedDate);
+
+            if (today > cutoffDate) {
+                const errorMessage = 'Batas waktu pengajuan untuk tanggal ini telah lewat.';
+                if (validationMessageSpan) {
+                    validationMessageSpan.textContent = errorMessage;
+                }
+                overtimeDateInput.classList.add('is-invalid');
+            } else {
+                if (validationMessageSpan && validationMessageSpan.textContent.includes('Batas waktu')) {
+                    validationMessageSpan.textContent = '';
+                }
+                overtimeDateInput.classList.remove('is-invalid');
+            }
+        }
+
+        overtimeDateInput.addEventListener('change', validateDateSelection);
+        validateDateSelection();
+        });
+</script>
+}

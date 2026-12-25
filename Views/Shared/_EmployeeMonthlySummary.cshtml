@@ -1,0 +1,51 @@
+﻿@model EmployeeMonthlySummaryViewModel
+
+<div class="modal-header">
+    <h5 class="modal-title">
+        <i class="fas fa-table me-2"></i>Overtime Summary: @Model.EmployeeName
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+</div>
+<div class="modal-body">
+    <p class="text-muted">
+        Total approved overtime hours per month for the year @DateTime.Now.Year.
+    </p>
+
+    @if (Model.MonthlySummaries.Any())
+    {
+        <table class="table table-striped table-hover">
+            <thead class="table-light">
+                <tr>
+                    <th>Month</th>
+                    <th class="text-end">Total Approved Hours</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var summary in Model.MonthlySummaries)
+                {
+                    <tr>
+                        <td>@summary.MonthName</td>
+                        <td class="text-end fw-bold">@summary.TotalHours.ToString("F1")</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot class="table-group-divider">
+                <tr>
+                    <td class="fw-bold">Total This Year</td>
+                    <td class="text-end fw-bolder fs-5 text-primary">
+                        @Model.MonthlySummaries.Sum(s => s.TotalHours).ToString("F1")
+                    </td>
+                </tr>
+            </tfoot>
+        </table>
+    }
+    else
+    {
+        <div class="alert alert-secondary text-center mt-4">
+            No approved overtime records found for this employee this year.
+        </div>
+    }
+</div>
+<div class="modal-footer">
+    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+</div>

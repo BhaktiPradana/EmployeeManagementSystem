@@ -1,0 +1,270 @@
+﻿@model AllRequestsViewModel
+@{
+    ViewData["Title"] = ViewData["Title"];
+    var totalNewOvertime = Model.GroupedNewOvertimeRequests.Sum(g => g.SelectMany(r => r.Requests).Count());
+    var totalRevisedOvertime = Model.GroupedRevisedOvertimeRequests.Sum(g => g.SelectMany(r => r.Requests).Count());
+    var totalNewShiftChange = Model.GroupedNewShiftChangeRequests.Sum(g => g.SelectMany(r => r.Requests).Count());
+    var totalRevisedShiftChange = Model.GroupedRevisedShiftChangeRequests.Sum(g => g.SelectMany(r => r.Requests).Count());
+    var totalAnnualLeave = Model.GroupedAnnualLeaveRequests.Sum(g => g.SelectMany(r => r.Requests).Count());
+}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="mb-0">@ViewData["Title"]</h1>
+</div>
+<div class="card shadow-sm mb-4">
+    <div class="card-body bg-light">
+        <form asp-controller="HR" asp-action="AllRequests" method="get" class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small fw-bold text-muted">Department</label>
+                <select name="department" class="form-select form-select-sm shadow-sm">
+                    <option value="All">All Departments</option>
+                    @foreach (var dept in Model.AvailableDepartments)
+                    {
+                        <option value="@dept" selected="@(Model.SelectedDepartment == dept ? "selected" : null)">@dept</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label small fw-bold text-muted">Employee Name</label>
+                <input type="text" name="employeeName" class="form-control form-control-sm shadow-sm"
+                       value="@ViewData["EmployeeNameFilter"]" placeholder="Search by name...">
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label small fw-bold text-muted">Start Date</label>
+                <input type="date" name="startDate" class="form-control form-control-sm shadow-sm"
+                       value="@ViewData["StartDateFilter"]">
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label small fw-bold text-muted">End Date</label>
+                <input type="date" name="endDate" class="form-control form-control-sm shadow-sm"
+                       value="@ViewData["EndDateFilter"]">
+            </div>
+
+            <div class="col-md-2">
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-sm btn-primary flex-grow-1 shadow-sm">
+                        <i class="fas fa-search me-1"></i> Filter
+                    </button>
+                    <a asp-action="AllRequests" class="btn btn-sm btn-outline-secondary shadow-sm" title="Reset Filter">
+                        <i class="fas fa-undo"></i>
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+        <i class="fas fa-check-circle me-2"></i> @TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+        <i class="fas fa-exclamation-triangle me-2"></i> @TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+@if (TempData["InfoMessage"] != null)
+{
+    <div class="alert alert-info alert-dismissible fade show shadow-sm" role="alert">
+        <i class="fas fa-info-circle me-2"></i> @TempData["InfoMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="card shadow-sm mb-5">
+    <form asp-controller="HR" method="post" id="exportUnprintedForm">
+        <div class="card-header bg-warning d-flex justify-content-between align-items-center">
+            @{
+                var unprintedTitle = (Model.SelectedDepartment == "All" || string.IsNullOrEmpty(Model.SelectedDepartment))
+                ? "Antrian Untuk Dicetak (All Departments)"
+                : $"Antrian Untuk Dicetak ({Model.SelectedDepartment})";
+            }
+            <h2 class="mb-0 h5 text-dark"><i class="fas fa-print me-2"></i>@unprintedTitle (@Model.UnprintedRequests.Count)</h2>
+            <div>
+                <button type="submit" class="btn btn-sm btn-dark" asp-action="ExportSelectedUnprinted">
+                    <i class="fas fa-file-pdf me-2"></i>Cetak PDF
+                </button>
+                <button type="submit" class="btn btn-sm btn-success" asp-action="ExportSelectedUnprintedToExcel">
+                    <i class="fas fa-file-excel me-2"></i>Ekspor Excel
+                </button>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            @if (!Model.UnprintedRequests.Any())
+            {
+                <div class="text-center p-5 text-muted">Tidak ada request yang ditemukan dengan kriteria filter ini. ✨</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 3%;"><input class="form-check-input" type="checkbox" onclick="toggleCheckboxes(this, 'unprinted-group')"></th>
+                                <th>Type</th>
+                                <th>Date</th>
+                                <th>Employee</th>
+                                <th>Dept</th>
+                                <th>Reason</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.UnprintedRequests)
+                            {
+                                <tr>
+                                    <td>
+                                        <input class="form-check-input cb-unprinted-group" type="checkbox" name="selectedRequests" value="@(item.RequestType)-@(item.RequestId)">
+                                    </td>
+                                    <td>
+                                        <span class="badge @(item.RequestType == "Overtime" ? "bg-primary" : (item.RequestType == "Shift Change" ? "bg-success" : "bg-info"))">
+                                            @item.RequestType
+                                        </span>
+                                        @if (item.IsRevised)
+                                        {
+                                            <span class="badge bg-warning text-dark">Revised</span>
+                                        }
+                                    </td>
+                                    <td>@item.Date.ToString("dd MMM yyyy")</td>
+                                    <td>
+                                        <div class="fw-bold">@item.Employee.FullName</div>
+                                        <small class="text-muted">@item.Employee.EmployeeID</small>
+                                    </td>
+                                    <td>@item.Employee.Department</td>
+                                    <td><small>@item.Reason</small></td>
+                                    <td>
+                                        <div class="btn-group">
+                                            @if (item.RequestType == "Overtime")
+                                            {
+                                                <a asp-action="CorrectOvertimeRequest" asp-route-id="@item.RequestId" class="btn btn-sm btn-outline-secondary" title="Correct Data"><i class="fas fa-pencil-alt"></i></a>
+                                            }
+                                            else if (item.RequestType == "Shift Change")
+                                            {
+                                                <a asp-action="CorrectShiftChangeRequest" asp-route-id="@item.RequestId" class="btn btn-sm btn-outline-secondary" title="Correct Data"><i class="fas fa-pencil-alt"></i></a>
+                                            }
+                                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                                    onclick="confirmDelete('@item.RequestId', '@item.RequestType', '@item.Employee.FullName')">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </form>
+</div>
+<form id="deleteForm" asp-action="DeleteRequest" method="post" style="display:none;">
+    <input type="hidden" name="id" id="deleteId" />
+    <input type="hidden" name="type" id="deleteType" />
+    @Html.AntiForgeryToken()
+</form>
+<h2 class="mb-3"><i class="fas fa-history me-2"></i>@ViewData["HistoryTitle"]</h2>
+<ul class="nav nav-tabs nav-fill mb-3" id="requestTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="new-overtime-tab" data-bs-toggle="tab" data-bs-target="#new-overtime" type="button" role="tab">New Overtime (@totalNewOvertime)</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="revised-overtime-tab" data-bs-toggle="tab" data-bs-target="#revised-overtime" type="button" role="tab">Revised Overtime (@totalRevisedOvertime)</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="new-shift-change-tab" data-bs-toggle="tab" data-bs-target="#new-shift-change" type="button" role="tab">New Shift Change (@totalNewShiftChange)</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="revised-shift-change-tab" data-bs-toggle="tab" data-bs-target="#revised-shift-change" type="button" role="tab">Revised Shift Change (@totalRevisedShiftChange)</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="annual-leave-tab" data-bs-toggle="tab" data-bs-target="#annual-leave" type="button" role="tab">Annual Leave (@totalAnnualLeave)</button>
+    </li>
+</ul>
+<div class="tab-content" id="requestTabsContent">
+    <div class="tab-pane fade show active" id="new-overtime" role="tabpanel">
+        <partial name="_HrRequestTableOvertime" model="Model.GroupedNewOvertimeRequests" />
+    </div>
+    <div class="tab-pane fade" id="revised-overtime" role="tabpanel">
+        <partial name="_HrRequestTableOvertime" model="Model.GroupedRevisedOvertimeRequests" />
+    </div>
+    <div class="tab-pane fade" id="new-shift-change" role="tabpanel">
+        <partial name="_HrRequestTableShiftChange" model="Model.GroupedNewShiftChangeRequests" />
+    </div>
+    <div class="tab-pane fade" id="revised-shift-change" role="tabpanel">
+        <partial name="_HrRequestTableShiftChange" model="Model.GroupedRevisedShiftChangeRequests" />
+    </div>
+    <div class="tab-pane fade" id="annual-leave" role="tabpanel">
+        <partial name="_HrRequestTableAnnualLeave" model="Model.GroupedAnnualLeaveRequests" />
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function toggleCheckboxes(source, groupClass) {
+            var checkboxes = document.querySelectorAll('.cb-' + groupClass);
+            for (var i = 0; i < checkboxes.length; i++) {
+                checkboxes[i].checked = source.checked;
+            }
+        }
+        function confirmDelete(id, type, name) {
+            if (confirm('Are you sure you want to PERMANENTLY DELETE this ' + type + ' request for ' + name + '? \nThis action cannot be undone and will be removed from database.')) {
+                document.getElementById('deleteId').value = id;
+                document.getElementById('deleteType').value = type;
+                document.getElementById('deleteForm').submit();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const unprintedForm = document.getElementById('exportUnprintedForm');
+            if(unprintedForm) {
+                unprintedForm.addEventListener('submit', function (event) {
+                    const checked = unprintedForm.querySelector('input[name="selectedRequests"]:checked');
+                    if (!checked) {
+                        alert('Silakan pilih setidaknya satu request untuk dicetak.');
+                        event.preventDefault();
+                    }
+                });
+            }
+
+            const overtimeForm = document.getElementById('exportOvertimeForm');
+            if (overtimeForm) {
+                overtimeForm.addEventListener('submit', function (event) {
+                    const checked = overtimeForm.querySelector('input[name="requestIds"]:checked');
+                    if (!checked) {
+                        alert('Please select at least one overtime request to export.');
+                        event.preventDefault();
+                    }
+                });
+            }
+
+            const shiftChangeForm = document.getElementById('exportShiftChangeForm');
+            if (shiftChangeForm) {
+                shiftChangeForm.addEventListener('submit', function (event) {
+                    const checked = shiftChangeForm.querySelector('input[name="requestIds"]:checked');
+                    if (!checked) {
+                        alert('Please select at least one shift change request to export.');
+                        event.preventDefault();
+                    }
+                });
+            }
+
+            const annualLeaveForm = document.getElementById('exportAnnualLeaveForm');
+            if (annualLeaveForm) {
+                annualLeaveForm.addEventListener('submit', function (event) {
+                    const checked = annualLeaveForm.querySelector('input[name="requestIds"]:checked');
+                    if (!checked) {
+                        alert('Please select at least one annual leave request to export.');
+                        event.preventDefault();
+                    }
+                });
+            }
+        });
+    </script>
+}

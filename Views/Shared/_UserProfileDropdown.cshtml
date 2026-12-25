@@ -1,0 +1,27 @@
+﻿@using System.Security.Claims
+
+@{
+    var fullName = User.Identity?.Name ?? "Guest";
+}
+
+<div class="dropdown">
+    <a href="#" class="d-flex align-items-center text-dark text-decoration-none dropdown-toggle" id="dropdownUser1" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="me-2 d-none d-sm-inline">Welcome, <strong>@fullName</strong></span>
+        <i class="fas fa-user-circle fa-2x"></i>
+    </a>
+    <ul class="dropdown-menu dropdown-menu-end text-small shadow" aria-labelledby="dropdownUser1">
+        <li>
+            <a class="dropdown-item" href="#" id="profileLink" data-bs-toggle="modal" data-bs-target="#profileModal">
+                <i class="fas fa-user-cog fa-fw me-2"></i>Profile
+            </a>
+        </li>
+        <li><hr class="dropdown-divider"></li>
+        <li>
+            <form class="d-inline" asp-controller="Account" asp-action="Logout" method="post">
+                <button type="submit" class="dropdown-item">
+                    <i class="fas fa-sign-out-alt fa-fw me-2"></i>Sign out
+                </button>
+            </form>
+        </li>
+    </ul>
+</div>

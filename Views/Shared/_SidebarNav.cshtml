@@ -1,0 +1,214 @@
+﻿@using System.Security.Claims
+@using EmployeeManagementApp.Models
+@inject EmployeeManagementApp.Data.ApplicationDbContext dbContext
+
+@{
+    var role = User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var userFromDb = userId != null ? await dbContext.Employees.FindAsync(userId) : null;
+    var departmentFromDb = userFromDb?.Department ?? string.Empty;
+
+    var selectedDepartment = ViewData["SelectedDepartment"] as string ?? "All";
+    var isAllRequestsPage = ViewContext.RouteData.Values["action"]?.ToString() == "AllRequests";
+    var availabilityRoles = AppRoles.AvailabilityManagerRoles;
+    var excludedRolesForShiftRequest = new[] { AppRoles.OperationalManager, AppRoles.VicePresident, AppRoles.SnrProgramManager };
+    bool isClerkAdmin = (role == AppRoles.Clerk && departmentFromDb == "Operational");
+    bool isHRGroupMember = AppRoles.HRGroup.Contains(role);
+}
+
+<nav id="sidebar" class="d-flex flex-column flex-shrink-0 p-3 text-white shadow-lg">
+    <a asp-controller="Home" asp-action="Index" class="d-flex align-items-center mb-3 mb-md-0 me-md-auto text-white text-decoration-none sidebar-brand-container">
+        <div class="brand-icon-wrapper me-3">
+            <i class="fas fa-cubes fa-2x brand-icon-3d"></i>
+        </div>
+        <span class="fs-4 fw-bold sidebar-brand-text">OSI EMS</span>
+    </a>
+    
+    <hr class="sidebar-divider">
+    <ul class="nav nav-pills flex-column mb-auto custom-nav-list">
+        
+        @if (AppRoles.ProgramManagerGroup.Contains(role))
+        {
+            <li class="nav-item-header"><span class="nav-link-text">Program Management</span></li>
+            <li class="nav-item">
+                <a class="nav-link text-white @(ViewContext.RouteData.Values["action"]?.ToString() == "ApprovalDashboard" ? "active" : "")"
+                   asp-controller="ProgramManager" asp-action="ApprovalDashboard">
+                    <i class="fas fa-tasks fa-fw me-3"></i><span class="nav-link-text">Approval Dashboard</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link text-white @(ViewContext.RouteData.Values["action"]?.ToString() == "Dashboard" ? "active" : "")"
+                   asp-controller="ProgramManager" asp-action="Dashboard">
+                    <i class="fas fa-chart-line fa-fw me-3"></i><span class="nav-link-text">Team Dashboard</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link text-white @(ViewContext.RouteData.Values["action"]?.ToString() == "SetSuperior" ? "active" : "")"
+                   asp-controller="Settings" asp-action="SetSuperior">
+                    <i class="fas fa-user-cog fa-fw me-3"></i><span class="nav-link-text">Set Superior</span>
+                </a>
+            </li>
+        }
+        else if (AppRoles.ManagerGroup.Contains(role))
+        {
+            <li class="nav-item-header"><span class="nav-link-text">Manager Menu</span></li>
+            @if (role == AppRoles.ManagerFacility)
+            {
+                <li class="nav-item">
+                    <a class="nav-link text-white d-flex align-items-center @(ViewContext.RouteData.Values["controller"]?.ToString() == "Supervisor" ? "active" : "")"
+                       asp-controller="Supervisor" asp-action="Dashboard">
+                        <i class="fas fa-users-cog fa-fw me-3"></i><span class="nav-link-text">Supervisor Dashboard</span>
+                    </a>
+                </li>
+            }
+            @if (role == AppRoles.OperationalManager || role == AppRoles.EngProcessManager)
+            {
+                <li>
+                    <a class="nav-link text-white d-flex align-items-center @(ViewContext.RouteData.Values["action"]?.ToString() == "DailyRequestOverview" ? "active" : "")"
+                       asp-controller="Manager" asp-action="DailyRequestOverview">
+                        <i class="fas fa-calendar-check fa-fw me-3"></i><span class="nav-link-text">Daily Request Overview</span>
+                    </a>
+                </li>
+            }
+            <li>
+                <a class="nav-link text-white d-flex align-items-center @(ViewContext.RouteData.Values["action"]?.ToString() == "ApprovalDashboard" ? "active" : "")"
+                   asp-controller="Manager" asp-action="ApprovalDashboard">
+                    <i class="fas fa-tasks fa-fw me-3"></i><span class="nav-link-text">Approval Dashboard</span>
+                </a>
+            </li>
+            <li class="my-2"><hr class="sidebar-divider opacity-25"></li>
+            @if (role != AppRoles.ManagerFacility)
+            {
+                <li><a class="nav-link text-white" asp-controller="Employee" asp-action="Dashboard"><i class="fas fa-tachometer-alt fa-fw me-3"></i><span class="nav-link-text">My Dashboard</span></a></li>
+            }
+
+            <li><a class="nav-link text-white" asp-controller="Settings" asp-action="SetSuperior"><i class="fas fa-user-cog fa-fw me-3"></i><span class="nav-link-text">Set Superior</span></a></li>
+        }
+        else if (AppRoles.SupervisorGroup.Contains(role) || AppRoles.EngineeringSupervisorRoles.Contains(role))
+        {
+            <li class="nav-item-header"><span class="nav-link-text">Supervisor Menu</span></li>
+            <li><a class="nav-link text-white d-flex align-items-center" asp-controller="Supervisor" asp-action="Dashboard"><i class="fas fa-users-cog fa-fw me-3"></i><span class="nav-link-text">Supervisor Dashboard</span></a></li>
+            <li class="my-2"><hr class="sidebar-divider opacity-25"></li>
+            <li><a class="nav-link text-white d-flex align-items-center" asp-controller="Employee" asp-action="Dashboard"><i class="fas fa-tachometer-alt fa-fw me-3"></i><span class="nav-link-text">My Dashboard</span></a></li>
+        }
+        else if (isClerkAdmin || (role == "Staff" && departmentFromDb == "Program/PPIC"))
+        {
+            <li class="nav-item-header"><span class="nav-link-text">Staff Admin Menu</span></li>
+            <li><a class="nav-link text-white d-flex align-items-center" asp-controller="Employee" asp-action="Dashboard"><i class="fas fa-tachometer-alt fa-fw me-3"></i><span class="nav-link-text">My Dashboard</span></a></li>
+            <li><a class="nav-link text-white d-flex align-items-center" asp-controller="Settings" asp-action="SetSuperior"><i class="fas fa-user-cog fa-fw me-3"></i><span class="nav-link-text">Set Superior</span></a></li>
+        }
+        else if (AppRoles.SelfServiceUsers.Contains(role))
+        {
+            <li class="nav-item-header"><span class="nav-link-text">Personal</span></li>
+            <li><a class="nav-link text-white d-flex align-items-center" asp-controller="Employee" asp-action="Dashboard"><i class="fas fa-tachometer-alt fa-fw me-3"></i><span class="nav-link-text">My Dashboard</span></a></li>
+        }
+
+        @if (availabilityRoles.Contains(role))
+        {
+            <li class="nav-item mt-2">
+                <a class="nav-link text-white @(ViewContext.RouteData.Values["action"]?.ToString() == "SetAvailability" ? "active" : "")"
+                   asp-controller="Settings" asp-action="SetAvailability">
+                    <i class="fas fa-user-clock fa-fw me-3"></i><span class="nav-link-text">Set My Status</span>
+                </a>
+            </li>
+        }
+
+        @if (isHRGroupMember || isClerkAdmin)
+        {
+            <li class="my-2"><hr class="sidebar-divider opacity-25"></li>
+            <li class="nav-item-header">
+                <span class="text-secondary d-flex align-items-center">
+                    <i class="fas fa-briefcase fa-fw me-3"></i><span class="nav-link-text">HR & Admin Menu</span>
+                </span>
+            </li>
+            <li class="nav-item sub-menu">
+                <a class="nav-link text-white @(ViewContext.RouteData.Values["action"]?.ToString() == "RequestStatusList" ? "active" : "")"
+                   asp-controller="HR" asp-action="RequestStatusList">
+                    <i class="fas fa-stream fa-fw me-3"></i><span class="nav-link-text">Monitor All Status</span>
+                </a>
+            </li>
+            <li class="nav-item sub-menu">
+                <a class="nav-link text-white @(ViewContext.RouteData.Values["action"]?.ToString() == "UserActivation" ? "active" : "")" 
+                   asp-controller="HR" asp-action="UserActivation">
+                    <i class="fas fa-user-check fa-fw me-3"></i><span class="nav-link-text">User Activation</span>
+                </a>
+            </li>
+            <li class="nav-item sub-menu">
+                <a class="nav-link text-white @(isAllRequestsPage && selectedDepartment == "All" ? "active" : "")" 
+                   asp-controller="HR" asp-action="AllRequests" asp-route-department="All">
+                    <i class="fas fa-globe fa-fw me-3"></i><span class="nav-link-text">All Departments</span>
+                </a>
+            </li>
+            @foreach (var dept in AppRoles.AllDepartments.Where(d => d != "Management" && d != "HR").OrderBy(d => d))
+            {
+                <li class="nav-item sub-menu">
+                    <a class="nav-link text-white @(isAllRequestsPage && selectedDepartment == dept ? "active" : "")" 
+                       asp-controller="HR" asp-action="AllRequests" asp-route-department="@dept">
+                        <i class="fas fa-building fa-fw me-3"></i><span class="nav-link-text">@dept</span>
+                    </a>
+                </li>
+            }
+        }
+    </ul>
+</nav>
+
+<style>
+    :root {
+        --sidebar-width: 250px; 
+        --sidebar-collapsed-width: 85px;
+    }
+
+    #sidebar {
+        width: var(--sidebar-width);
+        min-height: 100vh;
+        background: linear-gradient(145deg, #23272b, #1a1d20) !important;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .sidebar-divider {
+        margin: 1rem 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .brand-icon-3d {
+        filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.3));
+        transition: transform 0.5s ease;
+    }
+    
+    .sidebar-brand-container:hover .brand-icon-3d {
+        transform: rotateY(180deg) scale(1.1);
+    }
+
+    .nav-link {
+        border-radius: 8px;
+        margin: 2px 0;
+        transition: all 0.2s ease;
+    }
+
+    .nav-link:hover {
+        background: rgba(255,255,255,0.05);
+        transform: translateX(5px);
+    }
+
+    .nav-link.active {
+        background: #0d6efd !important;
+        box-shadow: 0 4px 15px rgba(13, 110, 253, 0.3);
+    }
+
+    .sub-menu {
+        padding-left: 0.5rem;
+    }
+
+    .nav-item-header {
+        font-size: 0.65rem;
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+        color: rgba(255,255,255,0.3);
+        padding: 1.25rem 0.5rem 0.5rem;
+        font-weight: 800;
+    }
+
+    body.sidebar-collapsed .sub-menu {
+        padding-left: 0;
+    }
+</style>

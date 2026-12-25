@@ -1,0 +1,207 @@
+﻿@model EmployeeManagementApp.Models.AnnualLeaveRequestViewModel
+@using EmployeeManagementApp.Models
+@{
+    ViewData["Title"] = Model.RequestID > 0 ? "Edit Annual Leave Request" : "Request Annual Leave";
+    var returnUrl = ViewData["ReturnUrl"] as string;
+}
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" />
+<div class="card shadow-sm">
+    <div class="card-header bg-primary text-white">
+        <h4 class="mb-0">@ViewData["Title"]</h4>
+    </div>
+    <div class="card-body">
+        <form asp-action="@(Model.RequestID > 0 ? "EditAnnualLeaveRequest" : "RequestAnnualLeave")" method="post">
+            @Html.AntiForgeryToken()
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <h5>Detail Karyawan</h5>
+                    <hr />
+                    <dl class="row">
+                        <dt class="col-sm-5">Nama</dt>
+                        <dd class="col-sm-7">@Model.FullName</dd>
+                        <dt class="col-sm-5">Emp No.</dt>
+                        <dd class="col-sm-7">@Model.EmployeeID</dd>
+                        <dt class="col-sm-5">Posisi</dt>
+                        <dd class="col-sm-7">@Model.Position</dd>
+                        <dt class="col-sm-5">Department</dt>
+                        <dd class="col-sm-7">@Model.Department</dd>
+                        <dt class="col-sm-5">Tanggal Masuk</dt>
+                        <dd class="col-sm-7">@Model.JoinDate?.ToString("dd MMMM yyyy")</dd>
+                        <dt class="col-sm-5">Cuti Terakhir</dt>
+                        <dd class="col-sm-7">@(Model.LastLeaveDate?.ToString("dd MMMM yyyy") ?? "Belum pernah mengambil cuti")</dd>
+                    </dl>
+                </div>
+            </div>
+            <h5>Detail Permintaan Cuti</h5>
+            <hr />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            @if (Model.ShowApproverDropdown)
+            {
+                <div class="row">
+                    <div class="col-md-12 mb-3">
+                        <label asp-for="SelectedApprover1Id" class="form-label fw-bold"></label>
+                        <select id="approverSelect" asp-for="SelectedApprover1Id" asp-items="@Model.AvailableApprovers" class="form-select">
+                            <option value="">-- Pilih Atasan --</option>
+                        </select>
+                        <span asp-validation-for="SelectedApprover1Id" class="text-danger"></span>
+                    </div>
+                </div>
+            }
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label asp-for="StartDate" class="form-label"></label>
+                    <input asp-for="StartDate" id="startDate" class="form-control" type="date" />
+                    <span asp-validation-for="StartDate" class="text-danger"></span>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label asp-for="EndDate" class="form-label"></label>
+                    <input asp-for="EndDate" id="endDate" class="form-control" type="date" />
+                    <span asp-validation-for="EndDate" class="text-danger"></span>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label asp-for="TotalDays" class="form-label"></label>
+                    <input asp-for="TotalDays" id="totalDays" class="form-control" type="number" step="0.5" />
+                    <span asp-validation-for="TotalDays" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="LeaveSession" class="form-label"></label>
+                    <div class="form-check">
+                        <input class="form-check-input session-radio" type="radio" asp-for="LeaveSession" value="@LeaveSession.FullDay" id="sessionFullDay" checked />
+                        <label class="form-check-label" for="sessionFullDay">Sehari Penuh</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input session-radio" type="radio" asp-for="LeaveSession" value="@LeaveSession.Morning" id="sessionMorning" />
+                        <label class="form-check-label" for="sessionMorning">Sesi Pagi (Setengah Hari)</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input session-radio" type="radio" asp-for="LeaveSession" value="@LeaveSession.Afternoon" id="sessionAfternoon" />
+                        <label class="form-check-label" for="sessionAfternoon">Sesi Siang (Setengah Hari)</label>
+                    </div>
+                    <span asp-validation-for="LeaveSession" class="text-danger"></span>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label asp-for="LeaveType" class="form-label"></label>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" asp-for="LeaveType" value="@LeaveType.Annual" id="typeAnnual" checked />
+                        <label class="form-check-label" for="typeAnnual">Cuti Tahunan</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" asp-for="LeaveType" value="@LeaveType.LongService" id="typeLong" />
+                        <label class="form-check-label" for="typeLong">Cuti Panjang (Long Leave) 1/2 </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" asp-for="LeaveType" value="@LeaveType.Special" id="typeSpecial" />
+                        <label class="form-check-label" for="typeSpecial">Cuti Kawin atau Melahirkan</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" asp-for="LeaveType" value="@LeaveType.Other" id="typeOther" />
+                        <label class="form-check-label" for="typeOther">Dan lain-lain</label>
+                    </div>
+                    <span asp-validation-for="LeaveType" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="mb-3" id="otherReasonContainer" style="display: none;">
+                <label asp-for="OtherReason" class="form-label"></label>
+                <input asp-for="OtherReason" class="form-control" placeholder="Sebutkan keperluan cuti lainnya di sini..." />
+                <span asp-validation-for="OtherReason" class="text-danger"></span>
+            </div>
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <a href="@returnUrl" class="btn btn-secondary"><i class="fas fa-times me-2"></i>Batal</a>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane me-2"></i>Ajukan Permintaan</button>
+            </div>
+        </form>
+    </div>
+</div>
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            $('#approverSelect').select2({
+                theme: 'bootstrap-5',
+                placeholder: '-- Pilih Atasan --',
+                templateResult: formatApprover,
+                templateSelection: formatApprover
+            });
+            function formatApprover(approver) {
+                if (!approver.id) {
+                    return approver.text;
+                }
+                var approverText = approver.text;
+                var icon = '<i class="fas fa-user me-2 text-secondary"></i>';
+                if (approverText.toLowerCase().includes('manager')) {
+                    icon = '<i class="fas fa-user-tie me-2" style="color: #0d6efd;"></i>';
+                } else if (approverText.toLowerCase().includes('supervisor')) {
+                    icon = '<i class="fas fa-user-shield me-2" style="color: #198754;"></i>';
+                } else if (approverText.toLowerCase().includes('head')) {
+                    icon = '<i class="fas fa-user-crown me-2" style="color: #dc3545;"></i>';
+                }
+                var $approver = $(
+                    '<span>' + icon + approverText + '</span>'
+                );
+                return $approver;
+            }
+            const startDateInput = document.getElementById('startDate');
+            const endDateInput = document.getElementById('endDate');
+            const totalDaysInput = document.getElementById('totalDays');
+            const sessionRadios = document.querySelectorAll('.session-radio');
+            const otherReasonContainer = document.getElementById('otherReasonContainer');
+            const leaveTypeRadios = document.querySelectorAll('input[name="LeaveType"]');
+            function handleSessionChange() {
+                const selectedSessionRadio = document.querySelector('input[name="LeaveSession"]:checked');
+                if (!selectedSessionRadio) return;
+                const selectedSession = selectedSessionRadio.value;
+                if (selectedSession === '@LeaveSession.Morning.ToString()' || selectedSession === '@LeaveSession.Afternoon.ToString()') {
+                    totalDaysInput.value = 0.5;
+                    totalDaysInput.readOnly = true;
+                    endDateInput.value = startDateInput.value;
+                    endDateInput.readOnly = true;
+                } else {
+                    totalDaysInput.readOnly = false;
+                    endDateInput.readOnly = false;
+                    calculateTotalDays();
+                }
+            }
+            function calculateTotalDays() {
+                const selectedSessionRadio = document.querySelector('input[name="LeaveSession"]:checked');
+                if (!selectedSessionRadio || selectedSessionRadio.value !== '@LeaveSession.FullDay.ToString()') {
+                    return;
+                }
+                const startDate = new Date(startDateInput.value);
+                const endDate = new Date(endDateInput.value);
+                if (!isNaN(startDate.getTime()) && !isNaN(endDate.getTime()) && endDate >= startDate) {
+                    const diffTime = endDate.getTime() - startDate.getTime();
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+                    totalDaysInput.value = diffDays;
+                } else {
+                    totalDaysInput.value = 1;
+                }
+            }
+            function toggleOtherReason() {
+                const otherRadio = document.getElementById('typeOther');
+                if (otherRadio && otherRadio.checked) {
+                    otherReasonContainer.style.display = 'block';
+                } else {
+                    otherReasonContainer.style.display = 'none';
+                }
+            }
+            sessionRadios.forEach(radio => radio.addEventListener('change', handleSessionChange));
+            leaveTypeRadios.forEach(radio => radio.addEventListener('change', toggleOtherReason));
+            startDateInput.addEventListener('change', () => {
+                handleSessionChange();
+                if (endDateInput.readOnly === false) {
+                    calculateTotalDays();
+                }
+            });
+            endDateInput.addEventListener('change', calculateTotalDays);
+            handleSessionChange();
+            toggleOtherReason();
+        });
+    </script>
+}

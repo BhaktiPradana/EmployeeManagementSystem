@@ -1,0 +1,36 @@
+﻿@model EmployeeManagementApp.Models.SetSuperiorViewModel
+@{
+    ViewData["Title"] = "Set Superior";
+}
+
+<h1 class="mb-4">@ViewData["Title"]</h1>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-header">
+                <h5>Current Superior Information</h5>
+            </div>
+            <div class="card-body">
+                <p>Your current Superior is: <strong>@Model.CurrentSuperiorName</strong></p>
+                <hr />
+                <form asp-action="SetSuperior" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3">
+                        <label asp-for="SelectedReportsToEmployeeID" class="form-label"></label>
+                        <select asp-for="SelectedReportsToEmployeeID" asp-items="Model.AvailableSuperiors" class="form-select">
+                            <option value="">-- Pilih Atasan --</option>
+                        </select>
+                        <span asp-validation-for="SelectedReportsToEmployeeID" class="text-danger"></span>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-2"></i>Save Your Setting
+                    </button>
+                    @using EmployeeManagementApp.Models
+                    <a asp-action="Dashboard" asp-controller="@(User.IsInRole(AppRoles.AsstManagerProgram) ? "ProgramManager" : "Employee")" class="btn btn-secondary">Back To Dashboard</a>
+
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

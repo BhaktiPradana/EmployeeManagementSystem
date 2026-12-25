@@ -1,0 +1,17 @@
+﻿@using EmployeeManagementApp.Models
+@model RequestStatus
+
+@{
+    var (badgeClass, iconClass, text) = Model switch
+    {
+        RequestStatus.Approved => ("bg-success-subtle text-success-emphasis", "fa-check-circle", "Approved"),
+        RequestStatus.Rejected => ("bg-danger-subtle text-danger-emphasis", "fa-times-circle", "Rejected"),
+        RequestStatus.Pending => ("bg-warning-subtle text-warning-emphasis", "fa-hourglass-half", "Pending Approval"),
+        _ => ("bg-secondary-subtle text-secondary-emphasis", "fa-question-circle", "Unknown")
+    };
+}
+
+<span class="badge rounded-pill @badgeClass p-2 fw-semibold" style="font-size: 0.8rem; min-width: 120px;">
+    <i class="fas @iconClass me-1"></i>
+    @text
+</span>

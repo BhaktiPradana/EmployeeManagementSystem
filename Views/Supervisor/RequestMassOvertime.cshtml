@@ -1,0 +1,163 @@
+@model MassOvertimeViewModel
+@{
+    ViewData["Title"] = "Create Mass Overtime Request";
+}
+
+<h1 class="mb-4"><i class="fas fa-user-clock text-primary me-3"></i>Create Mass Overtime Request</h1>
+
+<form asp-action="RequestMassOvertime" method="post">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle" id="overtime-table">
+            <thead class="table-light">
+                <tr>
+                    <th style="min-width: 150px;">Badge No</th>
+                    <th style="min-width: 200px;">Employee Name</th>
+                    <th style="min-width: 150px;">Position</th>
+                    <th style="min-width: 100px;">Shift</th>
+                    <th style="min-width: 300px;">Date & Time</th>
+                    <th style="min-width: 200px;">Project Details</th>
+                    <th style="min-width: 200px;">Classification</th>
+                    <th style="min-width: 250px;">Reason</th>
+                    <th class="text-center">Action</th>
+                </tr>
+            </thead>
+            <tbody id="overtime-table-body">
+                @for (int i = 0; i < Model.OvertimeRequests.Count; i++)
+                {
+                    <tr>
+                        <td>
+                            <select asp-for="OvertimeRequests[i].EmployeeID" class="form-select employee-select" asp-items="ViewBag.ManagedEmployees" required>
+                                <option value="">-- Select Badge No --</option>
+                            </select>
+                            <span asp-validation-for="OvertimeRequests[i].EmployeeID" class="text-danger small"></span>
+                        </td>
+                        <td>
+                            <input type="text" class="form-control name-input" readonly />
+                        </td>
+                        <td>
+                            <input type="text" class="form-control position-input" readonly />
+                        </td>
+                        <td>
+                            <select asp-for="OvertimeRequests[i].Shift" class="form-select" asp-items="ViewBag.Shifts" required>
+                                <option value="">-- Shift --</option>
+                            </select>
+                        </td>
+                        <td>
+                            <div class="input-group mb-1">
+                                <span class="input-group-text" style="width: 55px;">Start</span>
+                                <input asp-for="OvertimeRequests[i].StartDate" type="date" class="form-control" required />
+                                <input asp-for="OvertimeRequests[i].StartTime" type="time" class="form-control" required />
+                            </div>
+                            <div class="input-group">
+                                <span class="input-group-text" style="width: 55px;">End</span>
+                                <input asp-for="OvertimeRequests[i].EndDate" type="date" class="form-control" required />
+                                <input asp-for="OvertimeRequests[i].EndTime" type="time" class="form-control" required />
+                            </div>
+                        </td>
+                        <td>
+                            <input asp-for="OvertimeRequests[i].ProjectNumber" class="form-control form-control-sm mb-1" placeholder="Project No" />
+                            <input asp-for="OvertimeRequests[i].ProjectName" class="form-control form-control-sm mb-1" placeholder="Project Name" />
+                            <input asp-for="OvertimeRequests[i].LotSize" class="form-control form-control-sm mb-1" placeholder="Lot Size" />
+                            <input asp-for="OvertimeRequests[i].SONumber" class="form-control form-control-sm mb-1" placeholder="SO Number" />
+                            <input asp-for="OvertimeRequests[i].TargetUPH" class="form-control form-control-sm" placeholder="Target UPH" />
+                        </td>
+                        <td>
+                            <select asp-for="OvertimeRequests[i].OTClassification" class="form-select" asp-items="ViewBag.OTClassifications" required>
+                                <option value="">-- Select Classification --</option>
+                            </select>
+                        </td>
+                        <td>
+                            <textarea asp-for="OvertimeRequests[i].Reason" class="form-control" rows="4" required></textarea>
+                        </td>
+                        <td class="text-center">
+                            <button type="button" class="btn btn-sm btn-danger remove-row-btn"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="mt-3 d-flex justify-content-between">
+        <button type="button" id="add-row-btn" class="btn btn-success"><i class="fas fa-plus me-2"></i>Add Another Employee</button>
+        <div>
+            <a asp-action="Dashboard" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane me-2"></i>Submit All Requests</button>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        $(document).ready(function () {
+            const employeeData = @Html.Raw(ViewBag.ManagedEmployeesJson);
+
+            function updateRowIndices() {
+                $('#overtime-table-body tr').each(function (index) {
+                    $(this).find('input, select, textarea').each(function () {
+
+                        if (this.name) {
+                            this.name = this.name.replace(/\[\d+\]/, '[' + index + ']');
+                        }
+
+                        if (this.id) {
+                            this.id = this.id.replace(/_\d+__/, '_' + index + '__');
+                        }
+                    });
+
+                     $(this).find('span[data-valmsg-for]').each(function() {
+                        if(this.dataset.valmsgFor) {
+                            this.dataset.valmsgFor = this.dataset.valmsgFor.replace(/\[\d+\]/, '[' + index + ']');
+                        }
+                    });
+                });
+            }
+
+            function updateEmployeeData(row) {
+                const selectedEmployeeId = $(row).find('.employee-select').val();
+                const employee = employeeData.find(emp => emp.id === selectedEmployeeId);
+
+                const nameInput = $(row).find('.name-input');
+                const positionInput = $(row).find('.position-input');
+
+                if (employee) {
+                    nameInput.val(employee.name);
+                    positionInput.val(employee.position);
+                } else {
+                    nameInput.val('');
+                    positionInput.val('');
+                }
+            }
+
+            $('#add-row-btn').on('click', function () {
+                var newRow = $('#overtime-table-body tr:last').clone();
+                newRow.find('input, textarea').val('');
+                newRow.find('select').prop('selectedIndex', 0);
+                const today = new Date().toISOString().split('T')[0];
+                newRow.find('input[type="date"]').val(today);
+                $('#overtime-table-body').append(newRow);
+                updateRowIndices();
+            });
+
+            $('#overtime-table-body').on('click', '.remove-row-btn', function () {
+                if ($('#overtime-table-body tr').length > 1) {
+                    $(this).closest('tr').remove();
+                    updateRowIndices();
+                } else {
+                    alert("You must have at least one request.");
+                }
+            }).on('change', '.employee-select', function() {
+                const currentRow = $(this).closest('tr');
+                updateEmployeeData(currentRow);
+            });
+
+            $('#overtime-table-body tr').each(function() {
+                updateEmployeeData(this);
+            });
+        });
+</script>
+}

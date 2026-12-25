@@ -1,0 +1,207 @@
+@model TeamRequestsViewModel
+@using EmployeeManagementApp.Models
+
+@{
+    ViewData["Title"] = "Team Request History";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="mb-0 d-flex align-items-center">
+        <i class="fas fa-history me-3 text-primary"></i>
+        Team Request History
+    </h1>
+    <a asp-action="Dashboard" class="btn btn-secondary">
+        <i class="fas fa-arrow-left me-2"></i>Back to Dashboard
+    </a>
+</div>
+
+<div class="card card-body">
+    <p class="card-text text-muted">View and manage the history of requests you've submitted for your team members.</p>
+
+    <form asp-action="TeamRequests" method="get" class="row g-3 align-items-center my-3 p-3 bg-light rounded border">
+        <div class="col-auto">
+            <label for="filterDate" class="col-form-label">Filter by Date:</label>
+        </div>
+        <div class="col-auto">
+            <input type="date" id="filterDate" name="filterDate" value="@(Model.FilterDate?.ToString("yyyy-MM-dd"))" class="form-control" />
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-filter me-1"></i> Filter</button>
+            <a asp-action="TeamRequests" class="btn btn-secondary"><i class="fas fa-times me-1"></i> Clear</a>
+        </div>
+    </form>
+    <hr />
+
+    <ul class="nav nav-tabs" id="historyTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="overtime-tab" data-bs-toggle="tab" data-bs-target="#overtime" type="button" role="tab">Overtime</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="shift-tab" data-bs-toggle="tab" data-bs-target="#shift" type="button" role="tab">Shift Change</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="leave-tab" data-bs-toggle="tab" data-bs-target="#leave" type="button" role="tab">Annual Leave</button>
+        </li>
+    </ul>
+
+    <div class="tab-content pt-3">
+
+        <div class="tab-pane fade show active" id="overtime" role="tabpanel">
+            @if (!Model.GroupedOvertimeRequests.Any())
+            {
+                <div class="alert alert-secondary text-center">No overtime history found.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 5%;">No.</th>
+                                <th style="width: 20%;">Employee</th>
+                                <th style="width: 15%;">Request Date</th>
+                                <th style="width: 10%;">Hours</th>
+                                <th>Reason</th>
+                                <th style="width: 10%;">Status</th>
+                                <th style="width: 10%;" class="text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{
+                                int otCounter = 1;
+                            }
+                            @foreach (var dateGroup in Model.GroupedOvertimeRequests.OrderByDescending(g => g.Key))
+                            {
+                                <tr class="table-group-divider">
+                                    <td colspan="7" class="fw-bold bg-light">
+                                        <i class="far fa-calendar-alt me-2"></i>Overtime Date: @dateGroup.Key.ToString("dddd, dd MMMM yyyy")
+                                    </td>
+                                </tr>
+                                @foreach (var item in dateGroup)
+                                {
+                                    <tr>
+                                        <td>@(otCounter++)</td>
+                                        <td>@item.Employee.FullName <br /><small class="text-muted">@item.Employee.EmployeeID</small></td>
+                                        <td>@item.RequestDate.ToString("dd MMM yyyy, HH:mm")</td>
+                                        <td>@item.CalculatedOvertimeHours.ToString("F1")</td>
+                                        <td class="text-truncate" style="max-width: 250px;" title="@item.Reason">@item.Reason</td>
+                                        <td>
+                                            <partial name="_StatusBadge" model="item.Status" />
+
+                                            @if (item.Status == RequestStatus.Pending && !string.IsNullOrEmpty(item.CurrentApprovalLevel))
+                                            {
+                                                <div class="small text-muted mt-1" title="Pending approval from @item.CurrentApprovalLevel">
+                                                    <i class="fas fa-user-clock me-1"></i> @item.CurrentApprovalLevel
+                                                </div>
+                                            }
+                                        </td>
+                                        <td class="text-center">
+                                            <div class="d-flex justify-content-center gap-2">
+
+                                                @if (item.Status != RequestStatus.Canceled)
+                                                {
+                                                    <a asp-action="EditOvertimeRequest" asp-route-id="@item.RequestID" class="btn btn-sm btn-outline-primary" title="Edit/Revise Request"><i class="fas fa-pencil-alt"></i></a>
+                                                }
+                                                @if (item.Status == RequestStatus.Pending || item.Status == RequestStatus.Approved)
+                                                {
+                                                    <form asp-action="CancelRequest" method="post" onsubmit="return confirm('Are you sure you want to cancel this request?');">
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="requestId" value="@item.RequestID" />
+                                                        <input type="hidden" name="requestType" value="Overtime" />
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Cancel Request"><i class="fas fa-trash-alt"></i></button>
+                                                    </form>
+                                                }
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+        <div class="tab-pane fade" id="shift" role="tabpanel">
+            @if (!Model.ShiftChangeRequests.Any())
+            {
+                <div class="alert alert-secondary text-center">No shift change history found.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>No.</th>
+                                <th>Employee</th>
+                                <th>Effective Date</th>
+                                <th>Change</th>
+                                <th>Status</th>
+                                <th class="text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{
+                                int scCounter = 1;
+                            }
+                            @foreach (var item in Model.ShiftChangeRequests.OrderByDescending(x => x.EffectiveDate))
+                            {
+                                <tr>
+                                    <td>@(scCounter++)</td>
+                                    <td>@item.Employee.FullName <br /><small class="text-muted">@item.Employee.EmployeeID</small></td>
+                                    <td>@item.EffectiveDate.ToString("dd MMM yyyy")</td>
+                                    <td>From Shf-@item.ShiftBefore to Shf-@item.RequestedShift</td>
+                                    <td><partial name="_StatusBadge" model="item.Status" /></td>
+                                    <td class="text-center">
+                                        <div class="d-flex justify-content-center gap-2">
+                                            @if (item.Status != RequestStatus.Canceled)
+                                            {
+                                                <a asp-action="EditShiftChangeRequest" asp-route-id="@item.RequestID" class="btn btn-sm btn-outline-primary" title="Edit/Revise Request"><i class="fas fa-pencil-alt"></i></a>
+                                            }
+                                            @if (item.Status == RequestStatus.Pending || item.Status == RequestStatus.Approved)
+                                            {
+                                                <form asp-action="CancelRequest" method="post" onsubmit="return confirm('Are you sure you want to cancel this request?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="requestId" value="@item.RequestID" />
+                                                    <input type="hidden" name="requestType" value="ShiftChange" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Cancel Request"><i class="fas fa-trash-alt"></i></button>
+                                                </form>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var triggerElList = [].slice.call(document.querySelectorAll('#historyTabs button[data-bs-toggle="tab"]'));
+            triggerElList.forEach(function (triggerEl) {
+                var tabTrigger = new bootstrap.Tab(triggerEl);
+
+                triggerEl.addEventListener('click', function (event) {
+                    event.preventDefault();
+                    localStorage.setItem('activeHistoryTab', this.getAttribute('data-bs-target'));
+                    tabTrigger.show();
+                });
+            });
+
+            var activeTab = localStorage.getItem('activeHistoryTab');
+            if (activeTab) {
+                var activeTabEl = document.querySelector('button[data-bs-target="' + activeTab + '"]');
+                if (activeTabEl) {
+                    new bootstrap.Tab(activeTabEl).show();
+                }
+            }
+        });
+    </script>
+}
+

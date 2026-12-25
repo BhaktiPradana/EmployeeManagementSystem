@@ -1,0 +1,149 @@
+﻿@model EmployeeManagementApp.Models.AnnualLeaveRequestViewModel
+@using EmployeeManagementApp.Models
+@{
+    ViewData["Title"] = "Request Annual Leave";
+    var returnUrl = Url.Action("ApprovalDashboard", "Manager");
+}
+<h1 class="h3">@ViewData["Title"]</h1>
+<p class="mb-4">Pengajuan Anda akan diteruskan langsung ke Operational Manager untuk persetujuan.</p>
+<div class="card shadow-sm">
+    <div class="card-body">
+        <form asp-action="RequestLeave" method="post">
+            @Html.AntiForgeryToken()
+            <h5>Detail Permintaan Cuti</h5>
+            <hr />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label asp-for="StartDate" class="form-label">Tanggal Mulai</label>
+                    <input asp-for="StartDate" id="startDate" class="form-control" type="date" />
+                    <span asp-validation-for="StartDate" class="text-danger"></span>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label asp-for="EndDate" class="form-label">Tanggal Selesai</label>
+                    <input asp-for="EndDate" id="endDate" class="form-control" type="date" />
+                    <span asp-validation-for="EndDate" class="text-danger"></span>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label asp-for="TotalDays" class="form-label">Total Hari</label>
+                    <input asp-for="TotalDays" id="totalDays" class="form-control" type="number" step="0.5" />
+                    <span asp-validation-for="TotalDays" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="LeaveSession" class="form-label">Sesi Cuti</label>
+                    <div class="form-check">
+                        <input class="form-check-input session-radio" type="radio" asp-for="LeaveSession" value="@LeaveSession.FullDay" id="sessionFullDay" checked />
+                        <label class="form-check-label" for="sessionFullDay">Sehari Penuh</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input session-radio" type="radio" asp-for="LeaveSession" value="@LeaveSession.Morning" id="sessionMorning" />
+                        <label class="form-check-label" for="sessionMorning">Sesi Pagi (Setengah Hari)</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input session-radio" type="radio" asp-for="LeaveSession" value="@LeaveSession.Afternoon" id="sessionAfternoon" />
+                        <label class="form-check-label" for="sessionAfternoon">Sesi Siang (Setengah Hari)</label>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label asp-for="LeaveType" class="form-label">Jenis Cuti</label>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" asp-for="LeaveType" value="@LeaveType.Annual" id="typeAnnual" checked />
+                        <label class="form-check-label" for="typeAnnual">Cuti Tahunan</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" asp-for="LeaveType" value="@LeaveType.LongService" id="typeLong" />
+                        <label class="form-check-label" for="typeLong">Cuti Panjang (Long Leave)</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" asp-for="LeaveType" value="@LeaveType.Special" id="typeSpecial" />
+                        <label class="form-check-label" for="typeSpecial">Cuti Khusus (Kawin, Melahirkan, dll.)</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" asp-for="LeaveType" value="@LeaveType.Other" id="typeOther" />
+                        <label class="form-check-label" for="typeOther">Lain-lain</label>
+                    </div>
+                </div>
+            </div>
+            <div class="mb-3" id="otherReasonContainer" style="display: none;">
+                <label asp-for="OtherReason" class="form-label">Alasan Cuti Lainnya</label>
+                <textarea asp-for="OtherReason" class="form-control" rows="3" placeholder="Sebutkan keperluan cuti lainnya di sini..."></textarea>
+                <span asp-validation-for="OtherReason" class="text-danger"></span>
+            </div>
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <a asp-controller="Employee" asp-action="Dashboard" class="btn btn-secondary"><i class="fas fa-times me-2"></i>Batal</a>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane me-2"></i>Ajukan Permintaan</button>
+            </div>
+        </form>
+    </div>
+</div>
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const startDateInput = document.getElementById('startDate');
+            const endDateInput = document.getElementById('endDate');
+            const totalDaysInput = document.getElementById('totalDays');
+            const sessionRadios = document.querySelectorAll('.session-radio');
+            const otherReasonContainer = document.getElementById('otherReasonContainer');
+            const leaveTypeRadios = document.querySelectorAll('input[name="LeaveType"]');
+            const publicHolidays = @Json.Serialize(Model.PublicHolidayDates);
+            function handleSessionChange() {
+                const selectedSessionRadio = document.querySelector('input[name="LeaveSession"]:checked');
+                if (!selectedSessionRadio) return;
+                const selectedSession = selectedSessionRadio.value;
+                if (selectedSession === '@LeaveSession.Morning.ToString()' || selectedSession === '@LeaveSession.Afternoon.ToString()') {
+                    totalDaysInput.value = 0.5;
+                    totalDaysInput.readOnly = true;
+                    endDateInput.value = startDateInput.value;
+                    endDateInput.readOnly = true;
+                } else {
+                    totalDaysInput.readOnly = false; 
+                    endDateInput.readOnly = false;
+                    calculateTotalDays(); 
+                }
+            }
+            function calculateTotalDays() {
+                const selectedSessionRadio = document.querySelector('input[name="LeaveSession"]:checked');
+                if (!selectedSessionRadio || selectedSessionRadio.value !== '@LeaveSession.FullDay.ToString()') {
+                    return; 
+                }
+                const startDate = new Date(startDateInput.value);
+                const endDate = new Date(endDateInput.value);
+                if (isNaN(startDate.getTime()) || isNaN(endDate.getTime()) || endDate < startDate) {
+                    totalDaysInput.value = 1; 
+                    return;
+                }
+                let businessDays = 0;
+                let currentDate = new Date(startDate);
+                while (currentDate <= endDate) {
+                    const dayOfWeek = currentDate.getDay();
+                    const formattedDate = currentDate.toISOString().slice(0, 10); 
+                    if (dayOfWeek !== 0 && !publicHolidays.includes(formattedDate)) {
+                        businessDays++;
+                    }
+                    currentDate.setDate(currentDate.getDate() + 1);
+                }
+                totalDaysInput.value = businessDays > 0 ? businessDays : 0;
+            }
+            function toggleOtherReason() {
+                const otherRadio = document.getElementById('typeOther');
+                if (otherRadio && otherRadio.checked) {
+                    otherReasonContainer.style.display = 'block';
+                } else {
+                    otherReasonContainer.style.display = 'none';
+                }
+            }
+            sessionRadios.forEach(radio => radio.addEventListener('change', handleSessionChange));
+            leaveTypeRadios.forEach(radio => radio.addEventListener('change', toggleOtherReason));
+            startDateInput.addEventListener('change', calculateTotalDays);
+            endDateInput.addEventListener('change', calculateTotalDays);
+            handleSessionChange();
+            toggleOtherReason();
+        });
+    </script>
+}

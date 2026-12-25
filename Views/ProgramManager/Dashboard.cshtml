@@ -1,0 +1,56 @@
+﻿@model ProgramDashboardViewModel
+@{
+    ViewData["Title"] = "Program Department Dashboard";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="mb-0 d-flex align-items-center">
+        <i class="fas fa-tasks me-3 text-primary"></i>
+        <span>@ViewData["Title"]</span>
+    </h1>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header">
+        <h5 class="mb-0">Team Overtime Summary - @DateTime.Now.ToString("MMMM yyyy")</h5>
+    </div>
+    <div class="card-body">
+        @if (!Model.TeamMembers.Any())
+        {
+            <div class="alert alert-secondary text-center">
+                No team members found in the Program/PPIC department.
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>NAME</th>
+                            <th>BADGE NUMBER</th>
+                            <th class="text-center">TOTAL OT THIS MONTH</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var member in Model.TeamMembers.OrderByDescending(m => m.TotalOvertimeThisMonth))
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-bold">@member.FullName</div>
+                                    <div class="small text-muted">@member.Position</div>
+                                </td>
+                                <td>@member.EmployeeID</td>
+                                <td class="text-center">
+                                    <span class="badge bg-primary fs-6">
+                                        @member.TotalOvertimeThisMonth.ToString("F1") Hours
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

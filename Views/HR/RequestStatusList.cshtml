@@ -1,0 +1,248 @@
+﻿@model Dictionary<string, List<EmployeeManagementApp.Models.UnprintedRequestViewModel>>
+
+@{
+    ViewData["Title"] = "Global Request Monitor";
+    DateTime today = DateTime.Today;
+    var filteredData = Model.Select(dept => new
+    {
+        DepartmentName = dept.Key.Equals("Admin", StringComparison.OrdinalIgnoreCase) ? "Operational" : dept.Key,
+        Requests = dept.Value.Where(r => r.Date.Date == today).ToList()
+    })
+    .Where(x => x.Requests.Any())
+    .OrderBy(x => x.DepartmentName)
+    .ToList();
+
+    var todayCount = filteredData.Sum(x => x.Requests.Count);
+}
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" />
+
+<div class="container-fluid p-4 dashboard-wrapper">
+    <div class="row mb-4 align-items-center animate__animated animate__fadeIn">
+        <div class="col-md-6">
+            <h2 class="display-6 fw-bold text-gradient mb-0">
+                <i class="fas fa-satellite-dish me-2"></i>Live Monitor
+            </h2>
+            <p class="text-secondary ms-1">Tracking real-time requests for <span class="fw-bold text-dark">@today.ToString("dddd, dd MMMM yyyy")</span></p>
+        </div>
+        <div class="col-md-6 text-md-end">
+            <div class="d-inline-flex bg-white p-2 rounded-4 shadow-sm border border-light">
+                <div class="search-box me-2">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="statusSearch" class="form-control form-control-sm border-0 shadow-none" placeholder="Quick find employee...">
+                </div>
+                <a asp-action="AllRequests" class="btn btn-dark btn-sm rounded-3 px-3 me-2">
+                    <i class="fas fa-history me-1"></i> Logs
+                </a>
+                <div class="counter-badge">
+                    <span class="small text-uppercase fw-bold text-muted">Today's Traffic</span>
+                    <h4 class="mb-0 text-danger fw-black">@todayCount</h4>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (todayCount == 0)
+    {
+        <div class="empty-state text-center py-5 animate__animated animate__zoomIn">
+            <div class="illustration-wrapper mb-4">
+                <div class="blob"></div>
+                <i class="fas fa-check-double fa-5x text-success position-relative"></i>
+            </div>
+            <h3 class="fw-bold">Quiet Day!</h3>
+            <p class="text-muted">There are no requests submitted for today.<br>Everything is processed or the queue is empty.</p>
+        </div>
+    }
+    else
+    {
+        <div class="accordion custom-accordion" id="deptAccordion">
+            @foreach (var deptGroup in filteredData)
+            {
+                var deptId = "dept_" + deptGroup.DepartmentName.Replace(" ", "").Replace("/", "");
+                bool hasPending = deptGroup.Requests.Any(r => r.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase));
+
+                <div class="accordion-item mb-3 animate__animated animate__fadeInUp">
+                    <h2 class="accordion-header" id="heading-@deptId">
+                        <button class="accordion-button collapsed rounded-4 shadow-sm" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#collapse-@deptId" aria-expanded="false">
+                            <div class="d-flex align-items-center w-100">
+                                <div class="dept-icon bg-primary-soft text-primary me-3">
+                                    <i class="fas fa-building"></i>
+                                </div>
+                                <div class="me-auto">
+                                    <span class="h6 mb-0 fw-bold d-block">@deptGroup.DepartmentName</span>
+                                    <small class="text-muted">@deptGroup.Requests.Count incoming requests</small>
+                                </div>
+
+                                @if (hasPending)
+                                {
+                                    <div class="status-indicator d-flex align-items-center">
+                                        <span class="pulse-dot"></span>
+                                        <span class="badge bg-danger rounded-pill px-3 me-3 small">ACTION REQUIRED</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="me-3">
+                                        <span class="badge bg-success-soft text-success rounded-pill px-3 small border border-success-subtle">
+                                            <i class="fas fa-check me-1"></i> CLEARED
+                                        </span>
+                                    </div>
+                                }
+                            </div>
+                        </button>
+                    </h2>
+                    <div id="collapse-@deptId" class="accordion-collapse collapse" data-bs-parent="#deptAccordion">
+                        <div class="accordion-body p-0 border-top mt-1">
+                            <div class="table-responsive">
+                                <table class="table table-custom align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th class="ps-4">Employee Details</th>
+                                            <th>Type & Time Detail</th>
+                                            <th>Remarks (Full)</th>
+                                            <th>Status</th>
+                                            <th class="pe-4 text-end">Track Flow</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="table-@deptId">
+                                        @foreach (var item in deptGroup.Requests)
+                                        {
+                                            <tr class="employee-row">
+                                                <td class="ps-4">
+                                                    <div class="d-flex align-items-center">
+                                                        <div class="avatar-circle me-3">
+                                                            @item.Employee.FullName.Substring(0, 1).ToUpper()
+                                                        </div>
+                                                        <div>
+                                                            <div class="fw-bold employee-name">@item.Employee.FullName</div>
+                                                            <div class="badge bg-light text-dark fw-normal border">ID: @item.Employee.EmployeeID</div>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    @{
+                                                        var isOT = item.RequestType == "Overtime";
+                                                        var typeColor = isOT ? "info" : "warning";
+                                                    }
+                                                    <div class="d-flex align-items-center mb-1">
+                                                        <div class="icon-circle bg-@typeColor text-@typeColor me-2">
+                                                            <i class="fas @(isOT ? "fa-clock" : "fa-exchange-alt")"></i>
+                                                        </div>
+                                                        <span class="fw-bold text-dark small">@item.RequestType</span>
+                                                    </div>
+                                                    <div class="small text-primary fw-bold" style="margin-left: 35px;">
+                                                        <i class="far fa-clock me-1"></i> @item.DisplayTime
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <div class="small text-muted" style="text-align: justify; text-justify: inter-word; white-space: pre-line; word-break: break-word; max-width: 300px; line-height: 1.5; display: block;">
+                                                        @(string.IsNullOrEmpty(item.Reason) ? "-" : item.Reason)
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    @{
+                                                        var statusClass = item.Status.ToLower() switch
+                                                        {
+                                                            "approved" => "success",
+                                                            "pending" => "primary text-white bg-glow-primary",
+                                                            "rejected" => "danger",
+                                                            _ => "secondary"
+                                                        };
+                                                    }
+                                                    <span class="status-chip bg-@statusClass">@item.Status</span>
+                                                </td>
+                                                <td class="pe-4 text-end">
+                                                    @if (item.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase))
+                                                    {
+                                                        <div class="pending-flow">
+                                                            <small class="text-uppercase fw-black text-primary d-block" style="font-size:0.6rem;">Waiting Approval</small>
+                                                            <span class="badge bg-soft-primary text-primary fw-bold border border-primary-subtle">
+                                                                <i class="fas fa-user-shield me-1"></i> Logged: @item.RequestDateTime.ToString("HH:mm")
+                                                            </span>
+                                                        </div>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="text-success small fw-bold">
+                                                            <i class="fas fa-check-circle me-1 scale-in"></i> Finalized
+                                                        </span>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+<style>
+    .bg-success-soft { background-color: #f0fdf4; }
+    .text-gradient {
+        background: linear-gradient(45deg, #2c3e50, #3498db);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    .fw-black { font-weight: 900; }
+    .search-box {
+        display: flex; align-items: center; background: #f8f9fa; padding: 0 15px; border-radius: 10px; border: 1px solid #eee;
+    }
+    .search-box input:focus { outline: none; }
+    .counter-badge {
+        border-left: 2px solid #eee; padding-left: 15px; line-height: 1; display: flex; flex-direction: column; justify-content: center;
+    }
+    .custom-accordion .accordion-item { border: none; background: transparent; }
+    .custom-accordion .accordion-button { transition: all 0.3s cubic-bezier(.25,.8,.25,1); }
+    .custom-accordion .accordion-button:not(.collapsed) {
+        background-color: white; color: #000; box-shadow: 0 10px 20px rgba(0,0,0,0.05); transform: translateY(-2px);
+    }
+    .dept-icon {
+        width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;
+    }
+    .bg-primary-soft { background-color: #eef2ff; }
+    .table-custom thead th {
+        background-color: #fcfcfc; border-bottom: 2px solid #f0f0f0; color: #888; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; font-size: 0.7rem;
+    }
+    .employee-row:hover { background-color: #f8fbff; }
+    .avatar-circle {
+        width: 38px; height: 38px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold;
+    }
+    .status-chip { padding: 5px 12px; border-radius: 8px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; }
+    .bg-soft-primary { background-color: #eef2ff; }
+    .pulse-dot {
+        height: 8px; width: 8px; background-color: #ff4d4d; border-radius: 50%; display: inline-block; margin-right: 8px;
+        box-shadow: 0 0 0 0 rgba(255, 77, 77, 0.7); animation: pulse 1.5s infinite;
+    }
+    @@keyframes pulse {
+        0% { box-shadow: 0 0 0 0 rgba(255, 77, 77, 0.7); }
+        70% { box-shadow: 0 0 0 10px rgba(255, 77, 77, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(255, 77, 77, 0); }
+    }
+    .icon-circle {
+        width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 0.8rem;
+    }
+    .bg-info.icon-circle { background-color: #e0f2fe !important; color: #0ea5e9 !important; }
+    .bg-warning.icon-circle { background-color: #fef3c7 !important; color: #d97706 !important; }
+    .illustration-wrapper { position: relative; width: fit-content; margin: 0 auto; }
+    .blob {
+        position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 150px; height: 150px; background: #eef2ff; border-radius: 50%; filter: blur(40px); z-index: 0;
+    }
+</style>
+
+@section Scripts {
+    <script>
+        document.getElementById('statusSearch').addEventListener('keyup', function() {
+            let filter = this.value.toLowerCase();
+            let rows = document.querySelectorAll('.employee-row');
+            rows.forEach(row => {
+                let name = row.querySelector('.employee-name').textContent.toLowerCase();
+                row.style.display = name.includes(filter) ? "" : "none";
+            });
+        });
+    </script>
+}

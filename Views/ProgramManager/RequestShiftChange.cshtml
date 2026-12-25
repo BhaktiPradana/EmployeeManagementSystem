@@ -1,0 +1,247 @@
+@model EmployeeManagementApp.Models.ShiftChangeRequestViewModel
+
+@{
+    ViewData["Title"] = Model.RequestID > 0 ? "Edit Shift Change Request" : "Request Shift Change";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0 d-flex align-items-center">
+                    <i class="fas fa-exchange-alt me-3"></i>
+                    @ViewData["Title"]
+                </h4>
+            </div>
+            <div class="card-body p-4">
+                <div class="alert alert-secondary">
+                    <strong>Request For:</strong> @Model.EmployeeInfo
+                </div>
+
+                <form asp-controller="ProgramManager" asp-action="@(Model.RequestID > 0 ? "EditShiftChangeRequest" : "RequestShiftChange")" asp-route-id="@Model.RequestID" id="shiftChangeForm" method="post" novalidate>
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                    <input type="hidden" asp-for="RequestID" />
+
+                    <h5 class="mt-3">Shift Details</h5>
+                    <hr class="mb-4" />
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <fieldset class="border p-3 rounded h-100 bg-light">
+                                <legend class="fs-6 fw-bold text-muted">Current Shift (Before)</legend>
+                                <div class="mb-3">
+                                    <label asp-for="ShiftBefore" class="form-label">Current Shift Number</label>
+                                    <select asp-for="ShiftBefore" class="form-select" asp-items="ViewBag.ShiftOptions" enable>
+                                        <option value="">-- Not Set --</option>
+                                    </select>
+                                    <span asp-validation-for="ShiftBefore" class="text-danger small"></span>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Current Working Hours</label>
+                                    <div class="input-group">
+                                        <input asp-for="StartTimeBefore" type="time" class="form-control" />
+                                        <span class="input-group-text">-</span>
+                                        <input asp-for="EndTimeBefore" type="time" class="form-control" />
+                                    </div>
+                                    <span asp-validation-for="StartTimeBefore" class="text-danger small d-block"></span>
+                                    <span asp-validation-for="EndTimeBefore" class="text-danger small d-block"></span>
+                                </div>
+                            </fieldset>
+                        </div>
+                        <div class="col-md-6">
+                            <fieldset class="border p-3 rounded h-100">
+                                <legend class="fs-6 fw-bold text-primary">New Shift (After)</legend>
+                                <div class="mb-3">
+                                    <label asp-for="RequestedShift" class="form-label">New Shift Number</label>
+                                    <select asp-for="RequestedShift" class="form-select" asp-items="ViewBag.ShiftOptions">
+                                        <option value="" disabled selected>-- Select Shift --</option>
+                                    </select>
+                                    <span asp-validation-for="RequestedShift" class="text-danger small"></span>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">New Working Hours</label>
+                                    <div class="input-group">
+                                        <input asp-for="StartTimeAfter" type="time" class="form-control" />
+                                        <span class="input-group-text">-</span>
+                                        <input asp-for="EndTimeAfter" type="time" class="form-control" />
+                                    </div>
+                                    <span asp-validation-for="StartTimeAfter" class="text-danger small d-block"></span>
+                                    <span asp-validation-for="EndTimeAfter" class="text-danger small d-block"></span>
+                                </div>
+                            </fieldset>
+                        </div>
+                    </div>
+
+                    @if (Model.ShowApproverSelection)
+                    {
+                        <div class="mb-3 mt-4">
+                            <label asp-for="SelectedApproverId" class="form-label fw-bold">Select Approver</label>
+                            <select asp-for="SelectedApproverId" asp-items="Model.AvailableApprovers" class="form-select" data-val="true" data-val-required="Approver harus dipilih.">
+                                <option value="">-- Select an Approver --</option>
+                            </select>
+                            <span asp-validation-for="SelectedApproverId" class="text-danger small"></span>
+                        </div>
+                    }
+
+                    <div class="row mt-3">
+                        <div class="col-md-12 mb-3">
+                            <label asp-for="EffectiveDate" class="form-label fw-bold">Effective Date</label>
+                            <input asp-for="EffectiveDate" type="date" class="form-control" />
+                            <span asp-validation-for="EffectiveDate" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mt-2">
+                        <label asp-for="Reason" class="form-label fw-bold">Remarks</label>
+                        <textarea asp-for="Reason" class="form-control" rows="3" placeholder="Enter reason for shift change..."></textarea>
+                        <span asp-validation-for="Reason" class="text-danger small"></span>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 mt-4 border-top pt-3">
+                        <a asp-controller="ProgramManager" asp-action="MyRequestHistory" class="btn btn-secondary">Cancel</a>
+                        <button type="submit" id="submitBtn" class="btn btn-primary px-4">
+                            <i class="fas fa-paper-plane me-2"></i>
+                            <span class="btn-text">Submit Request</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const shiftChangeForm = document.getElementById('shiftChangeForm');
+            if (!shiftChangeForm) return;
+
+            const effectiveDateInput = document.getElementById('EffectiveDate');
+            const validationMessageSpan = document.querySelector('span[data-valmsg-for="EffectiveDate"]');
+            const reasonInput = document.getElementById('shiftReasonInput');
+            const reasonDatalist = document.getElementById('reasonHistory');
+            const storageKey = 'userReasonHistory';
+            const submitBtn = document.getElementById('submitBtn');
+            let isSubmitting = false;
+            function setMinDate() {
+                if (!effectiveDateInput) return;
+                if (effectiveDateInput.value) {
+                    return;
+                }
+
+                const today = new Date();
+                const year = today.getFullYear();
+                const month = String(today.getMonth() + 1).padStart(2, '0');
+                const day = String(today.getDate()).padStart(2, '0');
+                const todayString = `${year}-${month}-${day}`;
+
+                effectiveDateInput.min = todayString;
+            function getCutoffDate(requestDate) {
+            const day = requestDate.getDate();
+
+            if (day === 30 || day === 31) {
+                return new Date(requestDate.getFullYear(), requestDate.getMonth() + 1, 1);
+            }
+
+            const cutoffDate = new Date(requestDate.getTime());
+
+            cutoffDate.setDate(cutoffDate.getDate() + 3);
+            return cutoffDate;
+            }
+
+            function validateDateSelection() {
+                if (!effectiveDateInput.value) {
+                    if (validationMessageSpan) validationMessageSpan.textContent = '';
+                    effectiveDateInput.classList.remove('is-invalid');
+                    return;
+                }
+                const parts = effectiveDateInput.value.split('-');
+                const selectedDate = new Date(parts[0], parseInt(parts[1]) - 1, parts[2]);
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const cutoffDate = getCutoffDate(selectedDate);
+
+                if (today > cutoffDate) {
+                    const errorMessage = 'Batas waktu pengajuan untuk tanggal ini telah lewat.';
+                    if (validationMessageSpan) validationMessageSpan.textContent = errorMessage;
+                    effectiveDateInput.classList.add('is-invalid');
+                } else {
+                    if (validationMessageSpan && validationMessageSpan.textContent.includes('Batas waktu')) {
+                        validationMessageSpan.textContent = '';
+                    }
+                    effectiveDateInput.classList.remove('is-invalid');
+                }
+            }
+
+            function loadReasonHistory() {
+                const reasonHistory = JSON.parse(localStorage.getItem(storageKey)) || [];
+                if (reasonDatalist) {
+                    reasonDatalist.innerHTML = '';
+                    reasonHistory.forEach(reason => {
+                        const option = document.createElement('option');
+                        option.value = reason;
+                        reasonDatalist.appendChild(option);
+                    });
+                }
+            }
+
+            function saveReasonToHistory() {
+                let reasonHistory = JSON.parse(localStorage.getItem(storageKey)) || [];
+                const newReason = reasonInput.value.trim();
+                if (newReason && !reasonHistory.includes(newReason)) {
+                    reasonHistory.unshift(newReason);
+                    if(reasonHistory.length > 10) {
+                        reasonHistory.pop();
+                    }
+                    localStorage.setItem(storageKey, JSON.stringify(reasonHistory));
+                }
+            }
+            effectiveDateInput.addEventListener('change', validateDateSelection);
+
+            shiftChangeForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                if (isSubmitting || !$(shiftChangeForm).valid()) {
+                    return;
+                }
+
+                isSubmitting = true;
+                const btnIcon = submitBtn.querySelector('i');
+                const btnSpinner = submitBtn.querySelector('.spinner-border');
+                const btnText = submitBtn.querySelector('.btn-text');
+                const originalBtnText = btnText.textContent;
+
+                submitBtn.disabled = true;
+                btnIcon.classList.add('d-none');
+                btnSpinner.classList.remove('d-none');
+                btnText.textContent = 'Submitting...';
+
+                Swal.fire({
+                    title: 'Confirm Submission?',
+                    text: "Are you sure you want to submit this shift change request?",
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#17a2b8',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Yes, submit it!'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        saveReasonToHistory();
+                        HTMLFormElement.prototype.submit.call(shiftChangeForm);
+                    } else {
+                        isSubmitting = false;
+                        submitBtn.disabled = false;
+                        btnIcon.classList.remove('d-none');
+                        btnSpinner.classList.add('d-none');
+                        btnText.textContent = originalBtnText;
+                    }
+                });
+            });
+            setMinDate(); 
+            loadReasonHistory();
+            validateDateSelection();
+        });
+</script>
+}

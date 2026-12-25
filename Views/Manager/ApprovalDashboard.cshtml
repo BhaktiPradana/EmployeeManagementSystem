@@ -1,0 +1,260 @@
+@using EmployeeManagementApp.Models
+@using System.Security.Claims
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Xsrf
+@model ApprovalDashboardViewModel
+@{
+    ViewData["Title"] = "Approval Dashboard";
+    var approverFullName = User.Identity?.Name ?? "Manager";
+    var approverRole = User.FindFirst(ClaimTypes.Role)?.Value ?? "Manager";
+    var totalPendingOvertime = Model.IsOperationalManagerView
+        ? Model.DepartmentApprovals.Sum(d => d.Value.TotalPendingOvertime)
+        : Model.NewOvertimeRequests.Count() + Model.RevisedOvertimeRequests.Count();
+    var totalPendingShiftChange = Model.IsOperationalManagerView
+        ? Model.DepartmentApprovals.Sum(d => d.Value.TotalPendingShiftChange)
+        : Model.NewShiftChangeRequests.Count() + Model.RevisedShiftChangeRequests.Count();
+}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 mb-0">Approval Dashboard</h1>
+        <p class="text-muted mb-0">Welcome, @approverFullName (@approverRole)</p>
+    </div>
+    @if (Model.CanApproveAll)
+    {
+        <div class="btn-group">
+            <button type="button" class="btn btn-warning dropdown-toggle shadow-sm" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="fas fa-check-double me-2"></i> Approve All
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#confirmationModal" data-action="ApproveAll" data-type="Overtime">Approve All Overtime</a></li>
+                <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#confirmationModal" data-action="ApproveAll" data-type="ShiftChange">Approve All Shift Changes</a></li>
+            </ul>
+        </div>
+    }
+</div>
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="fas fa-check-circle me-2"></i> @TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="fas fa-exclamation-triangle me-2"></i> @TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+<div class="row g-3 mb-4">
+    <div class="col-lg-3 col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <h6 class="card-title text-muted">TOTAL PERSON OVERTIME TODAY</h6>
+                <p class="card-text display-5 fw-bold text-primary">@Model.TotalOvertimeToday</p>
+
+                @if (approverRole == AppRoles.OperationalManager || approverRole == AppRoles.EngProcessManager)
+                {
+                    <a asp-action="DailyRequestOverview" class="btn btn-sm btn-outline-primary mt-2">
+                        <i class="fas fa-list me-1"></i> View Details
+                    </a>
+                }
+                else
+                {
+                    <small class="text-muted">For @DateTime.Today.ToString("dd MMMM yyyy")</small>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <h6 class="card-title text-muted">PENDING OT APPROVALS</h6>
+                <p class="card-text display-5 fw-bold text-warning">@totalPendingOvertime</p>
+                <small class="text-muted">Waiting for your action</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <h6 class="card-title text-muted">PENDING SHIFT CHANGES</h6>
+                <p class="card-text display-5 fw-bold text-info">@totalPendingShiftChange</p>
+                <small class="text-muted">Waiting for your action</small>
+            </div>
+        </div>
+    </div>
+
+</div>
+@if (Model.IsOperationalManagerView)
+{
+    <div class="accordion" id="departmentAccordion">
+        @if (!Model.DepartmentApprovals.Any())
+        {
+            <div class="card shadow-sm border-0">
+                <div class="card-body text-center p-5">
+                    <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+                    <h4>All Clear!</h4>
+                    <p class="text-muted">There are no pending requests for any department at the moment.</p>
+                </div>
+            </div>
+        }
+        else
+        {
+            @foreach (var department in Model.DepartmentApprovals.OrderBy(d => d.Key))
+            {
+                var departmentName = department.Key;
+                var deptData = department.Value;
+                var totalPendingInDept = deptData.TotalPendingOvertime + deptData.TotalPendingShiftChange;
+                var accordionId = $"dept-{departmentName.Replace(" ", "").Replace("/", "-")}";
+                <div class="accordion-item mb-2 shadow-sm border-0">
+                    <h2 class="accordion-header" id="heading-@accordionId">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-@accordionId" aria-expanded="false" aria-controls="collapse-@accordionId">
+                            <span class="fw-bold fs-5 me-auto">@departmentName</span>
+                            @if (deptData.TotalPendingOvertime > 0)
+                            {
+                                <span class="badge bg-warning text-dark rounded-pill me-2">OT: @deptData.TotalPendingOvertime</span>
+                            }
+                            @if (deptData.TotalPendingShiftChange > 0)
+                            {
+                                <span class="badge bg-info text-dark rounded-pill me-2">Shift: @deptData.TotalPendingShiftChange</span>
+                            }
+                        </button>
+                    </h2>
+                    <div id="collapse-@accordionId" class="accordion-collapse collapse" aria-labelledby="heading-@accordionId" data-bs-parent="#departmentAccordion">
+                        <div class="accordion-body p-0">
+                            @if (totalPendingInDept == 0)
+                            {
+                                <div class="p-4 text-center text-muted">No pending requests in this department.</div>
+                            }
+                            else
+                            {
+                                <h5 class="p-3 mb-0 bg-light-subtle text-primary border-bottom">New Overtime Requests (@deptData.NewOvertimeRequests.Count())</h5>
+                                <partial name="_ApprovalRequestList" model='(deptData.NewOvertimeRequests.Cast<RequestBase>(), "Overtime")' />
+                                <h5 class="p-3 mb-0 bg-light-subtle text-warning border-top border-bottom">Revised Overtime Requests (@deptData.RevisedOvertimeRequests.Count())</h5>
+                                <partial name="_ApprovalRequestList" model='(deptData.RevisedOvertimeRequests.Cast<RequestBase>(), "Overtime")' />
+                                <hr class="my-0" />
+                                <h5 class="p-3 mb-0 bg-light-subtle text-primary border-bottom">New Shift Change Requests (@deptData.NewShiftChangeRequests.Count())</h5>
+                                <partial name="_ApprovalRequestList" model='(deptData.NewShiftChangeRequests.Cast<RequestBase>(), "ShiftChange")' />
+                                <h5 class="p-3 mb-0 bg-light-subtle text-warning border-top border-bottom">Revised Shift Change Requests (@deptData.RevisedShiftChangeRequests.Count())</h5>
+                                <partial name="_ApprovalRequestList" model='(deptData.RevisedShiftChangeRequests.Cast<RequestBase>(), "ShiftChange")' />
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+}
+else
+{
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-light p-0">
+            <ul class="nav nav-tabs nav-flush" id="approvalTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="overtime-tab" data-bs-toggle="tab" data-bs-target="#overtime" type="button" role="tab">
+                        Overtime Requests <span class="badge bg-warning text-dark rounded-pill ms-1">@totalPendingOvertime</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="shiftchange-tab" data-bs-toggle="tab" data-bs-target="#shiftchange" type="button" role="tab">
+                        Shift Change Requests <span class="badge bg-info text-dark rounded-pill ms-1">@totalPendingShiftChange</span>
+                    </button>
+                </li>
+            </ul>
+        </div>
+        <div class="card-body p-0">
+            <div class="tab-content" id="approvalTabsContent">
+                <div class="tab-pane fade show active" id="overtime" role="tabpanel">
+                    <h5 class="p-3 mb-0 bg-light-subtle text-primary border-bottom">New Overtime Requests (@Model.NewOvertimeRequests.Count())</h5>
+                    <partial name="_ApprovalRequestList" model='(Model.NewOvertimeRequests.Cast<RequestBase>(), "Overtime")' />
+                    <h5 class="p-3 mb-0 bg-light-subtle text-warning border-top border-bottom">Revised Overtime Requests (@Model.RevisedOvertimeRequests.Count())</h5>
+                    <partial name="_ApprovalRequestList" model='(Model.RevisedOvertimeRequests.Cast<RequestBase>(), "Overtime")' />
+                </div>
+                <div class="tab-pane fade" id="shiftchange" role="tabpanel">
+                    <h5 class="p-3 mb-0 bg-light-subtle text-primary border-bottom">New Shift Change Requests (@Model.NewShiftChangeRequests.Count())</h5>
+                    <partial name="_ApprovalRequestList" model='(Model.NewShiftChangeRequests.Cast<RequestBase>(), "ShiftChange")' />
+                    <h5 class="p-3 mb-0 bg-light-subtle text-warning border-top border-bottom">Revised Shift Change Requests (@Model.RevisedShiftChangeRequests.Count())</h5>
+                    <partial name="_ApprovalRequestList" model='(Model.RevisedShiftChangeRequests.Cast<RequestBase>(), "ShiftChange")' />
+                </div>
+            </div>
+        </div>
+    </div>
+}
+<div class="modal fade" id="confirmationModal" tabindex="-1" aria-labelledby="modalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalLabel">Confirmation Required</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                </div>
+            <div class="modal-footer">
+                <form id="modal-confirm-form" asp-controller="Manager" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" id="modal-request-id" />
+                    <input type="hidden" name="type" id="modal-request-type" />
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn" id="modal-confirm-button">Confirm</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const confirmationModal = document.getElementById('confirmationModal');
+            if (confirmationModal) {
+                confirmationModal.addEventListener('show.bs.modal', function (event) {
+                    const button = event.relatedTarget;
+                    const action = button.getAttribute('data-action');
+                    const type = button.getAttribute('data-type');
+                    const requestId = button.getAttribute('data-request-id');
+                    const form = document.getElementById('modal-confirm-form');
+                    const modalBody = document.getElementById('modalBody');
+                    const confirmButton = document.getElementById('modal-confirm-button');
+                    const modalLabel = document.getElementById('modalLabel');
+                    document.getElementById('modal-request-type').value = type;
+                    document.getElementById('modal-request-id').value = requestId || '';
+                    let actionUrl, confirmationText, buttonClass, buttonText;
+                    if (action === "ApproveAll") {
+                        actionUrl = '@Url.Action("ApproveRequest", "Manager")';
+                        confirmationText = `Are you sure you want to approve <strong>ALL PENDING</strong> ${type.toLowerCase()} requests? This action cannot be undone.`;
+                        buttonClass = 'btn-warning';
+                        buttonText = 'Approve All';
+                        modalLabel.innerHTML = `<i class="fas fa-exclamation-triangle text-warning me-2"></i> Approve All Confirmation`;
+                    } else {
+                        actionUrl = (action === 'Approve') ? '@Url.Action("ApproveRequest", "Manager")' : '@Url.Action("RejectRequest", "Manager")';
+                        confirmationText = `Are you sure you want to <strong>${action.toLowerCase()}</strong> this ${type.toLowerCase()} request (ID: ${requestId})?`;
+                        buttonClass = (action === 'Approve') ? 'btn-success' : 'btn-danger';
+                        buttonText = action;
+                        modalLabel.innerHTML = `<i class="fas fa-question-circle text-primary me-2"></i> Action Confirmation`;
+                    }
+                    form.action = actionUrl;
+                    modalBody.innerHTML = confirmationText;
+                    confirmButton.className = `btn ${buttonClass}`;
+                    confirmButton.innerHTML = `<i class="fas fa-check me-2"></i> ${buttonText}`;
+                });
+            }
+                 $('.card-body').on('click', '.btn-leave-details', function () {
+                var detailUrl = $(this).data('url'); 
+                var modalBody = $('#leaveDetailsModalBody');
+                var detailsModal = new bootstrap.Modal(document.getElementById('leaveDetailsModal'));
+                modalBody.html('<div class="text-center p-4"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></div>');
+                detailsModal.show();
+                $.ajax({
+                    url: detailUrl, 
+                    type: 'GET',
+                    success: function (response) {
+                        modalBody.html(response);
+                    },
+                    error: function () {
+                        modalBody.html('<p class="text-danger">Failed to load details. Please try again.</p>');
+                    }
+                });
+            });
+        });
+    </script>
+}

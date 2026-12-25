@@ -1,0 +1,101 @@
+﻿@using EmployeeManagementApp.Models
+@model ILookup<string, GroupedShiftChangeRequest>
+
+<style>
+    .sticky-actions-bar {
+        position: fixed;
+        bottom: 0;
+        right: 0;
+        width: 25%;
+        background-color: #f8f9fa;
+        padding: 1rem;
+        box-shadow: 0 -2px 5px rgba(0,0,0,0.1);
+        z-index: 1000;
+        display: flex;
+        justify-content: flex-end;
+    }
+
+    .table-responsive {
+        margin-bottom: 100px;
+    }
+</style>
+
+<form asp-controller="HR" method="post" id="exportShiftChangeForm">
+    <div class="sticky-actions-bar">
+        <button type="submit" class="btn btn-primary" asp-action="ExportSelectedShiftChangesTo">
+            <i class="fas fa-file- me-2"></i>Export Selected to 
+        </button>
+        <button type="submit" class="btn btn-success ms-2" asp-action="ExportSelectedShiftChangesToExcel">
+            <i class="fas fa-file-excel me-2"></i>Export Selected to Excel
+        </button>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 3%;">
+                        <input class="form-check-input" type="checkbox" onclick="toggleCheckboxes(this, 'shift-change-group')">
+                    </th>
+                    <th>Employee</th>
+                    <th>Effective Date</th>
+                    <th>Shift Before</th>
+                    <th>Shift After</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                    <th>Remarks</th>
+                    <th class="text-center">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var deptGroup in Model.OrderBy(g => g.Key))
+                {
+                    <tr class="table-group-header" style="background-color: #e9ecef;">
+                        <td colspan="9"><strong>Department: @deptGroup.Key</strong></td>
+                    </tr>
+                    @foreach (var dateGroup in deptGroup.OrderByDescending(g => g.EffectiveDate))
+                    {
+                        <tr class="table-date-header" style="background-color: #f8f9fa;">
+                            <td></td>
+                            <td colspan="8"><strong>Effective Date: @dateGroup.EffectiveDate.ToString("dd MMMM yyyy")</strong></td>
+                        </tr>
+
+                        @foreach (var request in dateGroup.Requests.OrderBy(r => r.Employee.FullName))
+                        {
+                            <tr>
+                                <td>
+                                    <input class="form-check-input cb-shift-change-group" type="checkbox" name="requestIds" value="@request.RequestID">
+                                </td>
+                                <td>
+                                    @request.Employee.FullName <br>
+                                    <small class="text-muted">@request.Employee.EmployeeID</small>
+                                </td>
+                                <td>@request.EffectiveDate.ToString("dd MMM yyyy")</td>
+                                <td>@request.ShiftBefore</td>
+                                <td>@request.RequestedShift</td>
+                                <td>@request.Reason</td>
+                                <td>
+                                    <partial name="_StatusBadge" model="request.Status" />
+                                </td>
+                                <td>
+                                    @if (request.IsRevised)
+                                    {
+                                        <span class="badge bg-warning text-dark">Revised</span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <a asp-action="CorrectShiftChangeRequest" asp-route-id="@request.RequestID" class="btn btn-sm btn-outline-secondary me-1" title="Correct Data">
+                                        <i class="fas fa-pencil-alt"></i>
+                                    </a>
+                                    <a asp-action="ExportShiftChangeFormTo" asp-route-requestId="@request.RequestID" class="btn btn-sm btn-outline-danger" title="Export Form">
+                                        <i class="fas fa-file-"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</form>

@@ -1,0 +1,132 @@
+@model MassAnnualLeaveViewModel
+@using EmployeeManagementApp.Models
+@{
+    ViewData["Title"] = "Create Mass Annual Leave Request";
+}
+
+<h1 class="mb-4"><i class="fas fa-plane-departure text-warning me-3"></i>Create Mass Annual Leave Request</h1>
+
+<form asp-action="RequestMassAnnualLeave" method="post">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover" id="leave-table">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 20%;">Employee</th>
+                    <th style="width: 15%;">Start Date</th>
+                    <th style="width: 15%;">End Date</th>
+                    <th style="width: 10%;">Total Days</th>
+                    <th style="width: 20%;">Leave Type</th>
+                    <th>Reason (if 'Other')</th>
+                    <th class="text-center">Action</th>
+                </tr>
+            </thead>
+            <tbody id="leave-table-body">
+                @for (int i = 0; i < Model.AnnualLeaveRequests.Count; i++)
+                {
+                    <tr>
+                        <td>
+                            <select asp-for="AnnualLeaveRequests[i].EmployeeID" class="form-select" asp-items="ViewBag.ManagedEmployees" required>
+                                <option value="">-- Select Employee --</option>
+                            </select>
+                        </td>
+                        <td>
+                            <input asp-for="AnnualLeaveRequests[i].StartDate" type="date" class="form-control" required />
+                        </td>
+                        <td>
+                            <input asp-for="AnnualLeaveRequests[i].EndDate" type="date" class="form-control" required />
+                        </td>
+                        <td>
+                            <input asp-for="AnnualLeaveRequests[i].TotalDays" type="number" step="0.5" min="0.5" class="form-control" required />
+                        </td>
+                        <td>
+                            <select asp-for="AnnualLeaveRequests[i].LeaveType" asp-items="Html.GetEnumSelectList<LeaveType>()" class="form-select leave-type-select" required></select>
+                        </td>
+                        <td>
+                            <input asp-for="AnnualLeaveRequests[i].OtherReason" class="form-control other-reason-input" disabled />
+                        </td>
+                        <td class="text-center">
+                            <button type="button" class="btn btn-sm btn-danger remove-row-btn"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="mt-3 d-flex justify-content-between">
+        <button type="button" id="add-row-btn" class="btn btn-success"><i class="fas fa-plus me-2"></i>Add Another Employee</button>
+        <div>
+            <a asp-action="Dashboard" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-warning"><i class="fas fa-paper-plane me-2"></i>Submit All Requests</button>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        $(document).ready(function () {
+                    function updateRowIndices() {
+            $('#leave-table-body tr').each(function (index) {
+                $(this).find('input, select').each(function () {
+
+                    if (this.name) {
+                        this.name = this.name.replace(/\[\d+\]/, '[' + index + ']');
+                    }
+
+                    if (this.id) {
+                        this.id = this.id.replace(/_\d+__/, '_' + index + '__');
+                    }
+                });
+
+                 $(this).find('span[data-valmsg-for]').each(function() {
+                    if(this.dataset.valmsgFor) {
+                        this.dataset.valmsgFor = this.dataset.valmsgFor.replace(/\[\d+\]/, '[' + index + ']');
+                    }
+                });
+            });
+        }
+
+            function toggleOtherReason(row) {
+                const leaveTypeSelect = $(row).find('.leave-type-select');
+                const otherReasonInput = $(row).find('.other-reason-input');
+
+                if (leaveTypeSelect.val() === "3") {
+                    otherReasonInput.prop('disabled', false).prop('required', true);
+                } else {
+                    otherReasonInput.prop('disabled', true).prop('required', false).val('');
+                }
+            }
+
+            $('#add-row-btn').on('click', function () {
+                var newRow = $('#leave-table-body tr:last').clone();
+                newRow.find('input').val('');
+                newRow.find('select').prop('selectedIndex', 0);
+                newRow.find('input[type="date"]').val('@DateTime.Today.ToString("yyyy-MM-dd")');
+                newRow.find('input[type="number"]').val('1');
+                $('#leave-table-body').append(newRow);
+                toggleOtherReason(newRow);
+                updateRowIndices();
+            });
+
+            $('#leave-table-body').on('click', '.remove-row-btn', function () {
+                if ($('#leave-table-body tr').length > 1) {
+                    $(this).closest('tr').remove();
+                    updateRowIndices();
+                } else {
+                    alert("You must have at least one request.");
+                }
+            }).on('change', '.leave-type-select', function() {
+                const currentRow = $(this).closest('tr');
+                toggleOtherReason(currentRow);
+            });
+
+            $('#leave-table-body tr').each(function() {
+                toggleOtherReason(this);
+            });
+        });
+</script>
+}

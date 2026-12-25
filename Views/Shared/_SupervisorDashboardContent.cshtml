@@ -1,0 +1,78 @@
+@using System.Security.Claims
+@using System.Globalization
+@using EmployeeManagementApp.Models
+
+@{
+    var employeeFullName = User.Identity?.Name ?? "Guest";
+    var totalHoursValue = ViewBag.TotalApprovedOvertimeHours as double? ?? 0.0;
+}
+
+<div class="row">
+    <div class="col-lg-3 col-md-6 mb-4">
+        <div class="card h-100 shadow-sm border-0">
+            <div class="card-body text-center d-flex flex-column justify-content-between">
+                <div>
+                    <div class="display-4 text-primary mb-3"><i class="fas fa-business-time"></i></div>
+                    <h5 class="card-title">Request Overtime</h5>
+                    <p class="card-text text-muted small">Submit a new request for overtime work.</p>
+                </div>
+                <a asp-controller="Supervisor" asp-action="RequestOvertimeForSelf" class="btn btn-primary mt-3">Create Request</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-4">
+        <div class="card h-100 shadow-sm border-0">
+            <div class="card-body text-center d-flex flex-column justify-content-between">
+                <div>
+                    <div class="display-4 text-info mb-3"><i class="fas fa-exchange-alt"></i></div>
+                    <h5 class="card-title">Request Shift Change</h5>
+                    <p class="card-text text-muted small">Submit a request to change your work shift.</p>
+                </div>
+                <a asp-controller="Supervisor" asp-action="RequestShiftChangeForSelf" class="btn btn-info mt-3">Create Request</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-4">
+        <div class="card h-100 shadow-sm border-0">
+            <div class="card-body text-center d-flex flex-column justify-content-between">
+                <div>
+                    <div class="display-4 text-success mb-3"><i class="fas fa-history"></i></div>
+                    <h5 class="card-title">My Request History</h5>
+                    <p class="card-text text-muted small">View the status of all your submitted requests.</p>
+                </div>
+                <a asp-controller="Supervisor" asp-action="MyRequests" class="btn btn-success mt-3">View My Requests</a>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="row">
+    <div class="col-lg-12">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-light">
+                <h5 class="mb-0 text-dark">Performance Overview</h5>
+            </div>
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-md-4">
+                        <div class="card bg-dark text-white text-center h-100 p-3">
+                            <h6 class="text-uppercase text-white-50">Total Overtime This Month</h6>
+                            <h1 class="display-4 fw-bold">@totalHoursValue.ToString("0.##")</h1>
+                            <div class="text-uppercase">Hours</div>
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <h6 class="text-center text-muted">Monthly Overtime Comparison (@DateTime.Now.Year)</h6>
+                        <div class="chart-container" style="position: relative; height: 300px; width: 100%;">
+                            <canvas id="overtimeChart"></canvas>
+                        </div>
+                        <div id="noChartDataMessage" class="text-center text-muted p-5" style="display: none;">
+                            No overtime data available to display for this year.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

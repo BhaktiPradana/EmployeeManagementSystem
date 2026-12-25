@@ -1,0 +1,129 @@
+@using EmployeeManagementApp.Models
+@model (IEnumerable<RequestBase> Requests, string RequestType)
+
+@{
+    var requests = Model.Requests;
+    var requestType = Model.RequestType;
+}
+
+@if (!requests.Any())
+{
+    <div class="text-center p-5 text-muted border rounded-3 bg-light">
+        <i class="fas fa-check-circle fa-3x mb-3 text-success"></i>
+        <h5>All Caught Up!</h5>
+        <p class="small">There are no pending requests in this category.</p>
+    </div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 g-4">
+        @foreach (var request in requests)
+        {
+            <div class="col">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-header bg-light d-flex align-items-center">
+                        @{
+                            var employeeName = request.Employee?.FullName;
+                            var initials = "??";
+                            if (!string.IsNullOrEmpty(employeeName))
+                            {
+
+                                initials = string.Concat(employeeName.Split(' ').Select(s => s.FirstOrDefault())).ToUpper();
+                            }
+}
+                        <div class="avatar bg-secondary text-white rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px; font-size: 1rem;">
+                            @initials
+                        </div>
+                        <div class="flex-grow-1">
+                            <h6 class="mb-0">@(employeeName ?? "Unknown Employee")</h6>
+                            <small class="text-muted">@(request.Employee?.EmployeeID ?? "N/A") | Submitted: @request.RequestDate.ToString("dd MMM yyyy")</small>
+                        </div>
+                    </div>
+
+                    <div class="card-body">
+                        @switch (request)
+                        {
+                            case OvertimeRequest ot:
+                                <h5 class="card-title mb-3"><i class="fas fa-business-time text-warning me-2"></i>Overtime Request</h5>
+                                <p class="card-text mb-2"><strong><i class="fa-solid fa-calendar-day fa-fw me-2"></i>Date:</strong> @ot.OvertimeDate.ToString("dd MMMM yyyy")</p>
+                                <p class="card-text mb-2"><strong><i class="fa-regular fa-clock fa-fw me-2"></i>Start:</strong> @ot.StartTime.ToString(@"hh\:mm")</p>
+                                <p class="card-text mb-2"><strong><i class="fa-solid fa-clock fa-fw me-2"></i>End:</strong> @ot.EndTime.ToString(@"hh\:mm")</p>
+                                <p class="card-text mb-3"><strong><i class="fa-solid fa-hourglass-half fa-fw me-2"></i>Total:</strong> @ot.DurationInHours.ToString("N1") hours</p>
+                                <p class="card-text mb-1"><strong><i class="fa-regular fa-comment-dots fa-fw me-2"></i>Reason:</strong></p>
+                                <p class="card-text bg-light p-2 rounded small">@ot.Reason</p>
+                                break;
+
+                            case ShiftChangeRequest sc:
+                                <h5 class="card-title mb-3"><i class="fas fa-exchange-alt text-info me-2"></i>Shift Change Request</h5>
+
+                                <p class="card-text mb-3"><strong><i class="fa-solid fa-calendar-check fa-fw me-2"></i>Effective:</strong> @sc.EffectiveDate.ToString("dd MMMM yyyy")</p>
+
+                                <div class="row">
+                                    <div class="col">
+                                        <strong>Current</strong>
+                                        <p class="mb-0">@sc.StartTimeBefore.ToString(@"hh\:mm") - @sc.EndTimeBefore.ToString(@"hh\:mm")</p>
+                                        <small class="text-muted">(@sc.ShiftBefore)</small>
+                                    </div>
+                                    <div class="col-auto d-flex align-items-center">
+                                        <i class="fas fa-long-arrow-alt-right fa-2x text-muted"></i>
+                                    </div>
+                                    <div class="col">
+                                        <strong>New</strong>
+                                        <p class="mb-0">@sc.StartTimeAfter.ToString(@"hh\:mm") - @sc.EndTimeAfter.ToString(@"hh\:mm")</p>
+                                        <small class="text-muted">(@sc.RequestedShift)</small>
+                                    </div>
+                                </div>
+                                <hr>
+                                <p class="card-text mb-1"><strong><i class="fa-regular fa-comment-dots fa-fw me-2"></i>Reason:</strong></p>
+                                <p class="card-text bg-light p-2 rounded small">@sc.Reason</p>
+                                break;
+
+                            case AnnualLeaveRequest al:
+                                <h5 class="card-title mb-3"><i class="fas fa-plane-departure text-success me-2"></i>Annual Leave Request</h5>
+                                <p class="card-text mb-2"><strong><i class="fa-solid fa-right-from-bracket fa-fw me-2"></i>From:</strong> @al.StartDate.ToString("dd MMMM yyyy")</p>
+                                <p class="card-text mb-3"><strong><i class="fa-solid fa-right-to-bracket fa-fw me-2"></i>To:</strong> @al.EndDate.ToString("dd MMMM yyyy")</p>
+                                <p class="card-text mb-1"><strong><i class="fa-regular fa-comment-dots fa-fw me-2"></i>Reason:</strong></p>
+                                <p class="card-text bg-light p-2 rounded small">@al.DisplayReason</p>
+                                break;
+                        }
+                    </div>
+
+                    <div class="card-footer text-end">
+                        <div class="btn-group">
+                            <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#confirmationModal"
+                                    data-action="Approve" data-type="@requestType" data-request-id="@request.RequestID" title="Approve">
+                                <i class="fas fa-check me-1"></i> Approve
+                            </button>
+                            <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#confirmationModal"
+                                    data-action="Reject" data-type="@requestType" data-request-id="@request.RequestID" title="Reject">
+                                <i class="fas fa-times me-1"></i> Reject
+                            </button>
+                            @if (requestType == "AnnualLeave")
+                            {
+                                <button class="btn btn-sm btn-outline-secondary btn-leave-details"
+                                        data-id="@request.RequestID"
+                                        data-url="@Url.Action("LeaveDetails", "Manager", new { id = request.RequestID })"
+                                        title="View Details">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+<style>
+    .avatar {
+        font-weight: 500;
+    }
+
+    .card-text strong {
+        color: #555;
+    }
+
+    .card-footer {
+        background-color: #f8f9fa;
+    }
+</style>
